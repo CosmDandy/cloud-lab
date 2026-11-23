@@ -15,8 +15,23 @@ route:
   group_interval: 5m
   # Повтор раз в 12 часов: чаще — и на молчаливую проблему перестанут смотреть.
   repeat_interval: 12h
+  routes:
+    # Provider-path retransmits are diagnostic signals, not actionable pages.
+    - receiver: discard
+      matchers:
+        - 'alertname=~"HighTcpRetransmitRatio|TcpRetransmitBurst|SynRetransmitSpike|ClientHighRetransmit|ClientRetransmitBurst|ClientRttInflated"'
+    - receiver: discard
+      matchers:
+        - 'severity="info"'
+    # Alloy is intentionally disabled on this resource-constrained node.
+    - receiver: discard
+      matchers:
+        - 'alertname="ScrapeTargetDown"'
+        - 'instance="mis-sto-01"'
+        - 'job="alloy"'
 
 receivers:
+  - name: discard
   - name: telegram
     telegram_configs:
       - bot_token: "{{ observability_telegram_token }}"
