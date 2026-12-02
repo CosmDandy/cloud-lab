@@ -25,6 +25,7 @@ NODE_METRICS = {
     "hy2_drops_total",
     "hy2_rx_bytes_total",
     "hy2_tx_bytes_total",
+    "node_cpu_seconds_total",
     "node_netstat_TcpExt_TCPSynRetrans",
     "node_netstat_Tcp_OutSegs",
     "node_netstat_Tcp_RetransSegs",
@@ -352,6 +353,40 @@ def label_instance(expr):
 
 HOSTER_LIMIT = 1e12
 
+
+def quota_query(result):
+    # Sum whole UTC days to get exact calendar months, including February.
+    # Each increase ends at midnight and belongs to the day before it.
+    return f"""WITH (
+  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,
+  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,
+  month_total(daily, boundary) = sum_over_time(
+    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary
+  ),
+  roster = group by (node_uuid, node_name) (remnawave_node_basic_info @ now()),
+  by_node(values) = sum by (node_name) (
+    values * on (node_uuid) group_left (node_name) roster
+  ),
+  with_pool(values, pool) = values or label_set(pool, "node_name", "Весь пул"),
+  rx = remnawave_node_network_rx_bytes_total,
+  tx = remnawave_node_network_tx_bytes_total,
+  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / {HOSTER_LIMIT:.0f},
+  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),
+  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),
+  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * {HOSTER_LIMIT / 1e9:.0f},
+  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,
+  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,
+  node_coverage(boundary) = clamp_max(
+    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100
+  ) or sum by (node_name) (roster * 0),
+  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),
+  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),
+  mark_partial(values) = label_replace(
+    values and on (node_name) incomplete, "node_name", "$1 *", "node_name", "(.*)"
+  ) or (values unless on (node_name) incomplete)
+) {result}"""
+
+
 # Receive series carry this legend suffix; mirrored() draws them below zero.
 RX = " · приём"
 
@@ -453,13 +488,42 @@ def table(pid, title, x, y, w, h, columns, desc=""):
     }
 
 
-def dump(name, dashboard, probe=False):
+def quota_bars(p, orientation, threshold):
+    p["type"] = "barchart"
+    p["options"] = {
+        "xField": "Нода",
+        "orientation": orientation,
+        "stacking": "none",
+        "showValue": "always",
+        "legend": {"displayMode": "list", "placement": "bottom", "showLegend": True},
+        "tooltip": {"mode": "multi", "sort": "desc"},
+    }
+    p["fieldConfig"]["defaults"] = {
+        "thresholds": {
+            "mode": "absolute",
+            "steps": [
+                {"color": "transparent", "value": None},
+                {"color": "orange", "value": threshold},
+            ],
+        },
+        "custom": {"thresholdsStyle": {"mode": "line"}},
+    }
+    for override, color in zip(
+        p["fieldConfig"]["overrides"], ["purple", "green", "light-blue"], strict=False
+    ):
+        override["properties"].append(
+            {"id": "color", "value": {"mode": "fixed", "fixedColor": color}}
+        )
+    return p
+
+
+def dump(name, dashboard, probe=False, node_var=NODE_VAR):
     for p in dashboard["panels"]:
         for t in p.get("targets", []):
             t["expr"] = scoped(t["expr"])
             if probe:
                 t["expr"] = probe_scoped(t["expr"])
-    dashboard["templating"] = {"list": [NODE_VAR] + ([PROBE_VAR] if probe else [])}
+    dashboard["templating"] = {"list": [node_var] + ([PROBE_VAR] if probe else [])}
     with open(f"{OUT}/{name}", "w", encoding="utf-8") as fh:
         json.dump(dashboard, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
@@ -1428,8 +1492,8 @@ dump("network/vpn-traffic.json", traffic, probe=True)
 # VPN: здоровье нод
 # =========================================================================
 NODE = "* on (node_uuid) group_left (node_name) remnawave_node_basic_info"
-panels = []
-y = 0
+panels = [row(102, "Состояние и ресурсы нод", 0)]
+y = 1
 panels += [
     timeline(
         1,
@@ -1464,72 +1528,71 @@ panels += [
 y += 6
 panels += [
     panel(
-        4,
-        "Потери UDP на приёме (датаграмм в минуту)",
+        19,
+        "Load average (5 мин)",
         0,
         y,
         12,
         7,
-        [(vpn_nodes("rate(node_netstat_Udp_RcvbufErrors[5m]) * 60"), "{{instance}}")],
-        calcs=("max", "sum"),
-        desc="Датаграммы, которые ядро выбросило из-за полного буфера сокета. Бьёт по Hysteria2 и QUIC.",
+        [(f"remnawave_node_cpu_load_avg_5m {NODE}", "{{node_name}}")],
+        decimals=2,
+        minimum=0,
+        desc="Среднее число задач, готовых к выполнению или ожидающих I/O. "
+        "Для ориентира сравните с числом vCPU ноды: это не процент загрузки CPU.",
     ),
     panel(
-        5,
-        "Доля TCP-ретрансмитов",
+        20,
+        "Загрузка CPU",
         12,
         y,
         12,
         7,
         [
             (
-                vpn_nodes(
-                    "100 * rate(node_netstat_Tcp_RetransSegs[15m]) / rate(node_netstat_Tcp_OutSegs[15m])"
-                    " and rate(node_netstat_Tcp_OutSegs[15m]) > 500"
-                ),
+                '100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[$__rate_interval])))'
+                f' and on (instance) {label_instance("remnawave_node_basic_info")}',
                 "{{instance}}",
             )
         ],
         unit="percent",
         decimals=1,
-        desc="Все TCP-сокеты ноды, когда она отправляет больше 500 сегментов в секунду: на "
-        "пустой ноде десяток повторов даёт «20 %» на ровном месте.",
+        minimum=0,
+        desc="Доля времени вне idle, усреднённая по всем vCPU ноды. "
+        "Включает время ожидания I/O (iowait) и гипервизора (steal).",
     ),
 ]
 y += 7
+cpu_count = stat(
+    21,
+    "Логические процессоры (vCPU)",
+    16,
+    y,
+    8,
+    7,
+    [(f"remnawave_node_cpu_count {NODE}", "{{node_name}}")],
+    decimals=0,
+    instant=True,
+    desc="Число логических процессоров каждой ноды на конец выбранного диапазона.",
+)
+cpu_count["options"].update({"colorMode": "none", "textMode": "value_and_name"})
 panels += [
-    mirrored(
-        panel(
-            6,
-            "Трафик нод",
-            0,
-            y,
-            12,
-            7,
-            [
-                (f"remnawave_node_network_tx_bytes_per_sec {NODE}", "{{node_name}}"),
-                (
-                    f"remnawave_node_network_rx_bytes_per_sec {NODE}",
-                    "{{node_name}}" + RX,
-                ),
-            ],
-            unit="Bps",
-            desc="Отдача — вверх от нуля, приём — вниз.",
-        )
-    ),
     panel(
         7,
         "Свободная память нод",
-        12,
+        0,
         y,
-        12,
+        16,
         7,
         [(f"remnawave_node_memory_free_bytes {NODE}", "{{node_name}}")],
         unit="bytes",
         calcs=("lastNotNull", "min"),
     ),
+    cpu_count,
 ]
 y += 7
+
+panels.append(row(103, "Расход трафика", y))
+y += 1
 
 # HostHatch bills 1 TB a month per node and counts both directions on the
 # VM's interface, so this is rx + tx on the real interfaces, not the panel's
@@ -1590,6 +1653,165 @@ daily = panel(
 daily["timeFrom"] = "30d"
 panels += [month, daily]
 y += 7
+panels.append(
+    mirrored(
+        panel(
+            6,
+            "Трафик нод",
+            0,
+            y,
+            24,
+            7,
+            [
+                (f"remnawave_node_network_tx_bytes_per_sec {NODE}", "{{node_name}}"),
+                (
+                    f"remnawave_node_network_rx_bytes_per_sec {NODE}",
+                    "{{node_name}}" + RX,
+                ),
+            ],
+            unit="Bps",
+            desc="Отдача — вверх от нуля, приём — вниз.",
+        )
+    )
+)
+y += 7
+
+panels.append(row(101, "Утилизация квоты · два закрытых месяца", y))
+y += 1
+quota_steps = [
+    {"color": "green", "value": None},
+    {"color": "yellow", "value": 80},
+    {"color": "red", "value": 100},
+]
+coverage_steps = [
+    {"color": "red", "value": None},
+    {"color": "yellow", "value": 95},
+    {"color": "green", "value": 99.9},
+]
+quota_average = stat(
+    14,
+    "Средняя утилизация пула",
+    0,
+    y,
+    4,
+    10,
+    [(quota_query("(pool_usage(previous_cutoff) + pool_usage(cutoff)) / 2"), "")],
+    unit="percent",
+    steps=quota_steps,
+    decimals=1,
+    instant=True,
+    desc="Учтённый трафик / суммарная квота выбранных нод за два закрытых "
+    "месяца UTC. Если покрытие неполное, это нижняя оценка.",
+)
+quota_average["options"].update({"colorMode": "value", "textMode": "value"})
+quota_average["fieldConfig"]["defaults"]["noValue"] = "Нет данных"
+panels.append(quota_average)
+
+quota_desc = (
+    "Два закрытых календарных месяца UTC, независимо от диапазона дашборда. "
+    "Линия — 100 % квоты. Звёздочка означает покрытие ниже 95 % хотя бы в одном "
+    "месяце: расход может быть выше. Нет измерений — нет столбца."
+)
+for pid, title, x, width, measure, desc in (
+    (
+        12,
+        "Утилизация по месяцам и средняя",
+        4,
+        12,
+        "node_usage",
+        "Приём + отдача на внешнем интерфейсе каждой ноды. Квота — 1 ТБ в месяц.",
+    ),
+    (
+        18,
+        "Весь пул · утилизация",
+        16,
+        8,
+        "pool_usage",
+        "Суммарный расход выбранных нод относительно их суммарной квоты.",
+    ),
+):
+    earlier = f"{measure}(previous_cutoff)"
+    recent = f"{measure}(cutoff)"
+    columns = []
+    for expr, header in (
+        (earlier, "Позапрошлый месяц"),
+        (recent, "Прошлый месяц"),
+        (f"({earlier} + {recent}) / 2", "Средняя за два месяца"),
+    ):
+        if measure == "pool_usage":
+            expr = f'label_set({expr}, "node_name", "Весь пул")'
+        columns.append((quota_query(f"mark_partial({expr})"), header, "percent"))
+    quota = quota_bars(
+        table(pid, title, x, y, width, 10, columns, desc=f"{desc} {quota_desc}"),
+        "vertical",
+        100,
+    )
+    quota["fieldConfig"]["defaults"]["min"] = 0
+    quota["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 125
+    quota["transformations"][-1]["options"]["renameByName"]["node_name"] = "Нода"
+    if measure == "pool_usage":
+        quota["options"]["groupWidth"] = 0.95
+    panels.append(quota)
+y += 10
+headroom = quota_bars(
+    table(
+        17,
+        "Запас квоты и перерасход",
+        0,
+        y,
+        15,
+        9,
+        [
+            (
+                quota_query("mark_partial(headroom(previous_cutoff))"),
+                "Позапрошлый месяц",
+                "suffix: ГБ",
+            ),
+            (
+                quota_query("mark_partial(headroom(cutoff))"),
+                "Прошлый месяц",
+                "suffix: ГБ",
+            ),
+        ],
+        desc="Положительные ГБ — остаток квоты, отрицательные — перерасход. "
+        "У пула своя суммарная квота: свободный объём на одной ноде не отменяет "
+        "перерасход на другой. У нод со звёздочкой запас может быть переоценён "
+        "в месяц с неполным покрытием.",
+    ),
+    "horizontal",
+    0,
+)
+for override in headroom["fieldConfig"]["overrides"]:
+    next(p for p in override["properties"] if p["id"] == "decimals")["value"] = 0
+coverage = table(
+    13,
+    "Покрытие измерений",
+    15,
+    y,
+    9,
+    9,
+    [
+        (quota_query("coverage(previous_cutoff)"), "Позапрошлый месяц", "percent"),
+        (quota_query("coverage(cutoff)"), "Прошлый месяц", "percent"),
+    ],
+    desc="Доля полученных измерений RX и TX от ожидаемых каждые 15 секунд. "
+    "Для пула показывается худшее покрытие среди выбранных нод. "
+    "0 % означает, что измерений нет, а не что трафика не было.",
+)
+for override in coverage["fieldConfig"]["overrides"]:
+    override["properties"] += [
+        {"id": "custom.cellOptions", "value": {"type": "color-background"}},
+        {"id": "color", "value": {"mode": "thresholds"}},
+        {
+            "id": "thresholds",
+            "value": {"mode": "absolute", "steps": coverage_steps},
+        },
+    ]
+for p in (headroom, coverage):
+    p["transformations"][-1]["options"]["renameByName"]["node_name"] = "Нода"
+panels += [headroom, coverage]
+y += 9
+
 panels.append(row(100, "Инфраструктура", y))
 y += 1
 panels += [
@@ -1631,17 +1853,19 @@ dump(
     {
         "uid": "remnawave-health",
         "title": "Nodes · health",
-        "description": "Связь нод с панелью, онлайн, потери на нодах, трафик и память, "
-        "сервисы и сертификаты.",
+        "description": "Состояние нод, онлайн, нагрузка CPU и память, расход трафика, "
+        "утилизация месячной квоты, сервисы и сертификаты.",
         "tags": ["vpn", "remnawave"],
         "timezone": "browser",
         "graphTooltip": 1,
         "schemaVersion": 39,
-        "version": 2,
+        "version": 8,
         "refresh": "1m",
         "time": {"from": "now-7d", "to": "now"},
         "editable": True,
         "panels": panels,
         "templating": {"list": []},
     },
+    # All must include nodes whose xray_up series has gone stale.
+    node_var={**NODE_VAR, "allValue": ".*"},
 )
