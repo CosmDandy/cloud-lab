@@ -2,7 +2,7 @@
 edge_dir: /opt/edge
 edge_owner: root
 
-edge_traefik_image: traefik:v3.7.16
+edge_traefik_image: traefik:v3.8.0
 edge_oauth2_proxy_image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.5
 
 # Внешняя сеть, к которой подключаются все публикуемые стеки: mesh, panel,
