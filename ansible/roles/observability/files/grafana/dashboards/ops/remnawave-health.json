@@ -1,7 +1,7 @@
 {
   "uid": "remnawave-health",
   "title": "Nodes · health",
-  "description": "Связь нод с панелью, онлайн, потери на нодах, трафик и память, сервисы и сертификаты.",
+  "description": "Состояние нод, онлайн, нагрузка CPU и память, расход трафика, утилизация месячной квоты, сервисы и сертификаты.",
   "tags": [
     "vpn",
     "remnawave"
@@ -9,7 +9,7 @@
   "timezone": "browser",
   "graphTooltip": 1,
   "schemaVersion": 39,
-  "version": 2,
+  "version": 8,
   "refresh": "1m",
   "time": {
     "from": "now-7d",
@@ -17,6 +17,19 @@
   },
   "editable": true,
   "panels": [
+    {
+      "id": 102,
+      "type": "row",
+      "title": "Состояние и ресурсы нод",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
     {
       "id": 1,
       "type": "state-timeline",
@@ -28,7 +41,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 0,
+        "y": 1,
         "w": 12,
         "h": 6
       },
@@ -104,7 +117,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 0,
+        "y": 1,
         "w": 12,
         "h": 6
       },
@@ -149,17 +162,17 @@
       ]
     },
     {
-      "id": 4,
+      "id": 19,
       "type": "timeseries",
-      "title": "Потери UDP на приёме (датаграмм в минуту)",
-      "description": "Датаграммы, которые ядро выбросило из-за полного буфера сокета. Бьёт по Hysteria2 и QUIC.",
+      "title": "Load average (5 мин)",
+      "description": "Среднее число задач, готовых к выполнению или ожидающих I/O. Для ориентира сравните с числом vCPU ноды: это не процент загрузки CPU.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 7,
         "w": 12,
         "h": 7
       },
@@ -171,7 +184,9 @@
             "fillOpacity": 8,
             "showPoints": "never",
             "spanNulls": 300000
-          }
+          },
+          "decimals": 2,
+          "min": 0
         },
         "overrides": []
       },
@@ -181,8 +196,8 @@
           "placement": "bottom",
           "showLegend": true,
           "calcs": [
-            "max",
-            "sum"
+            "mean",
+            "max"
           ]
         },
         "tooltip": {
@@ -196,25 +211,25 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "(rate(node_netstat_Udp_RcvbufErrors{instance=~\"$node\"}[5m]) * 60) and on (instance) xray_up{instance=~\"$node\"}",
-          "legendFormat": "{{instance}}",
+          "expr": "remnawave_node_cpu_load_avg_5m * on (node_uuid) group_left (node_name) remnawave_node_basic_info{node_name=~\"$node\"}",
+          "legendFormat": "{{node_name}}",
           "refId": "A",
           "range": true
         }
       ]
     },
     {
-      "id": 5,
+      "id": 20,
       "type": "timeseries",
-      "title": "Доля TCP-ретрансмитов",
-      "description": "Все TCP-сокеты ноды, когда она отправляет больше 500 сегментов в секунду: на пустой ноде десяток повторов даёт «20 %» на ровном месте.",
+      "title": "Загрузка CPU",
+      "description": "Доля времени вне idle, усреднённая по всем vCPU ноды. Включает время ожидания I/O (iowait) и гипервизора (steal).",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
       },
       "gridPos": {
         "x": 12,
-        "y": 6,
+        "y": 7,
         "w": 12,
         "h": 7
       },
@@ -227,7 +242,8 @@
             "showPoints": "never",
             "spanNulls": 300000
           },
-          "decimals": 1
+          "decimals": 1,
+          "min": 0
         },
         "overrides": []
       },
@@ -252,87 +268,9 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "(100 * rate(node_netstat_Tcp_RetransSegs{instance=~\"$node\"}[15m]) / rate(node_netstat_Tcp_OutSegs{instance=~\"$node\"}[15m]) and rate(node_netstat_Tcp_OutSegs{instance=~\"$node\"}[15m]) > 500) and on (instance) xray_up{instance=~\"$node\"}",
+          "expr": "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{instance=~\"$node\", mode=\"idle\"}[$__rate_interval]))) and on (instance) label_replace(remnawave_node_basic_info{node_name=~\"$node\"}, \"instance\", \"$1\", \"node_name\", \"(.*)\")",
           "legendFormat": "{{instance}}",
           "refId": "A",
-          "range": true
-        }
-      ]
-    },
-    {
-      "id": 6,
-      "type": "timeseries",
-      "title": "Трафик нод",
-      "description": "Отдача — вверх от нуля, приём — вниз.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "victoriametrics"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 13,
-        "w": 12,
-        "h": 7
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "Bps",
-          "custom": {
-            "lineWidth": 1,
-            "fillOpacity": 8,
-            "showPoints": "never",
-            "spanNulls": 300000
-          }
-        },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": ".* · приём$"
-            },
-            "properties": [
-              {
-                "id": "custom.transform",
-                "value": "negative-Y"
-              }
-            ]
-          }
-        ]
-      },
-      "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true,
-          "calcs": [
-            "mean",
-            "max"
-          ]
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "expr": "remnawave_node_network_tx_bytes_per_sec * on (node_uuid) group_left (node_name) remnawave_node_basic_info{node_name=~\"$node\"}",
-          "legendFormat": "{{node_name}}",
-          "refId": "A",
-          "range": true
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "expr": "remnawave_node_network_rx_bytes_per_sec * on (node_uuid) group_left (node_name) remnawave_node_basic_info{node_name=~\"$node\"}",
-          "legendFormat": "{{node_name}} · приём",
-          "refId": "B",
           "range": true
         }
       ]
@@ -347,9 +285,9 @@
         "uid": "victoriametrics"
       },
       "gridPos": {
-        "x": 12,
-        "y": 13,
-        "w": 12,
+        "x": 0,
+        "y": 14,
+        "w": 16,
         "h": 7
       },
       "fieldConfig": {
@@ -393,6 +331,76 @@
       ]
     },
     {
+      "id": 21,
+      "type": "stat",
+      "title": "Логические процессоры (vCPU)",
+      "description": "Число логических процессоров каждой ноды на конец выбранного диапазона.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 14,
+        "w": 8,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value_and_name",
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "remnawave_node_cpu_count * on (node_uuid) group_left (node_name) remnawave_node_basic_info{node_name=~\"$node\"}",
+          "legendFormat": "{{node_name}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "type": "row",
+      "title": "Расход трафика",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
       "id": 9,
       "type": "bargauge",
       "title": "Расход трафика с начала месяца (интерфейс, приём + отдача)",
@@ -403,7 +411,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 20,
+        "y": 22,
         "w": 12,
         "h": 7
       },
@@ -470,7 +478,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 20,
+        "y": 22,
         "w": 12,
         "h": 7
       },
@@ -523,13 +531,846 @@
       "timeFrom": "30d"
     },
     {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Трафик нод",
+      "description": "Отдача — вверх от нуля, приём — вниз.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 24,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "spanNulls": 300000
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".* · приём$"
+            },
+            "properties": [
+              {
+                "id": "custom.transform",
+                "value": "negative-Y"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "mean",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "remnawave_node_network_tx_bytes_per_sec * on (node_uuid) group_left (node_name) remnawave_node_basic_info{node_name=~\"$node\"}",
+          "legendFormat": "{{node_name}}",
+          "refId": "A",
+          "range": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "remnawave_node_network_rx_bytes_per_sec * on (node_uuid) group_left (node_name) remnawave_node_basic_info{node_name=~\"$node\"}",
+          "legendFormat": "{{node_name}} · приём",
+          "refId": "B",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 101,
+      "type": "row",
+      "title": "Утилизация квоты · два закрытых месяца",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Средняя утилизация пула",
+      "description": "Учтённый трафик / суммарная квота выбранных нод за два закрытых месяца UTC. Если покрытие неполное, это нижняя оценка.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 4,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 100
+              }
+            ]
+          },
+          "decimals": 1,
+          "noValue": "Нет данных"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) (pool_usage(previous_cutoff) + pool_usage(cutoff)) / 2",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "barchart",
+      "title": "Утилизация по месяцам и средняя",
+      "description": "Приём + отдача на внешнем интерфейсе каждой ноды. Квота — 1 ТБ в месяц. Два закрытых календарных месяца UTC, независимо от диапазона дашборда. Линия — 100 % квоты. Звёздочка означает покрытие ниже 95 % хотя бы в одном месяце: расход может быть выше. Нет измерений — нет столбца.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 37,
+        "w": 12,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 100
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            },
+            "axisSoftMax": 125
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Позапрошлый месяц"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Прошлый месяц"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Средняя за два месяца"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xField": "Нода",
+        "orientation": "vertical",
+        "stacking": "none",
+        "showValue": "always",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(node_usage(previous_cutoff))",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(node_usage(cutoff))",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial((node_usage(previous_cutoff) + node_usage(cutoff)) / 2)",
+          "refId": "C",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "Позапрошлый месяц",
+              "Value #B": "Прошлый месяц",
+              "Value #C": "Средняя за два месяца",
+              "node_name": "Нода"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "barchart",
+      "title": "Весь пул · утилизация",
+      "description": "Суммарный расход выбранных нод относительно их суммарной квоты. Два закрытых календарных месяца UTC, независимо от диапазона дашборда. Линия — 100 % квоты. Звёздочка означает покрытие ниже 95 % хотя бы в одном месяце: расход может быть выше. Нет измерений — нет столбца.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 37,
+        "w": 8,
+        "h": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 100
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            },
+            "axisSoftMax": 125
+          },
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Позапрошлый месяц"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Прошлый месяц"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Средняя за два месяца"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "light-blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xField": "Нода",
+        "orientation": "vertical",
+        "stacking": "none",
+        "showValue": "always",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        },
+        "groupWidth": 0.95
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(label_set(pool_usage(previous_cutoff), \"node_name\", \"Весь пул\"))",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(label_set(pool_usage(cutoff), \"node_name\", \"Весь пул\"))",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(label_set((pool_usage(previous_cutoff) + pool_usage(cutoff)) / 2, \"node_name\", \"Весь пул\"))",
+          "refId": "C",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "Позапрошлый месяц",
+              "Value #B": "Прошлый месяц",
+              "Value #C": "Средняя за два месяца",
+              "node_name": "Нода"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "barchart",
+      "title": "Запас квоты и перерасход",
+      "description": "Положительные ГБ — остаток квоты, отрицательные — перерасход. У пула своя суммарная квота: свободный объём на одной ноде не отменяет перерасход на другой. У нод со звёздочкой запас может быть переоценён в месяц с неполным покрытием.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 15,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0
+              }
+            ]
+          },
+          "custom": {
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Позапрошлый месяц"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: ГБ"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Прошлый месяц"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: ГБ"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xField": "Нода",
+        "orientation": "horizontal",
+        "stacking": "none",
+        "showValue": "always",
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(headroom(previous_cutoff))",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(headroom(cutoff))",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "Позапрошлый месяц",
+              "Value #B": "Прошлый месяц",
+              "node_name": "Нода"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "Покрытие измерений",
+      "description": "Доля полученных измерений RX и TX от ожидаемых каждые 15 секунд. Для пула показывается худшее покрытие среди выбранных нод. 0 % означает, что измерений нет, а не что трафика не было.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 47,
+        "w": 9,
+        "h": 9
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Позапрошлый месяц"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 95
+                    },
+                    {
+                      "color": "green",
+                      "value": 99.9
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Прошлый месяц"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 95
+                    },
+                    {
+                      "color": "green",
+                      "value": 99.9
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Позапрошлый месяц",
+            "desc": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) coverage(previous_cutoff)",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) coverage(cutoff)",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #A": "Позапрошлый месяц",
+              "Value #B": "Прошлый месяц",
+              "node_name": "Нода"
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": 100,
       "type": "row",
       "title": "Инфраструктура",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 56,
         "w": 24,
         "h": 1
       },
@@ -546,7 +1387,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 57,
         "w": 12,
         "h": 7
       },
@@ -609,7 +1450,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 28,
+        "y": 57,
         "w": 12,
         "h": 7
       },
@@ -681,7 +1522,8 @@
           ]
         },
         "refresh": 2,
-        "sort": 1
+        "sort": 1,
+        "allValue": ".*"
       }
     ]
   }

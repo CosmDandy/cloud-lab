@@ -130,11 +130,15 @@
     owner: "{{ observability_owner }}"
     group: "{{ observability_owner }}"
     mode: "0640"
-  notify: Restart observability stack
+  tags: [observability-compose]
 
 - name: Deploy stack
   community.docker.docker_compose_v2:
     project_src: "{{ observability_dir }}"
     state: present
     pull: missing
-    remove_orphans: true
+    # Compose already recreates the selected containers when their definition changes.
+    services: "{{ observability_compose_services | default(omit) }}"
+    dependencies: "{{ observability_compose_services is not defined }}"
+    remove_orphans: "{{ observability_compose_services is not defined }}"
+  tags: [observability-compose]
