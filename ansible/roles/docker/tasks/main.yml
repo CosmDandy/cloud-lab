@@ -1,6 +1,7 @@
 ---
-- name: Map architecture to Docker repo arch
+- name: Select Docker repository for the host distribution and architecture
   ansible.builtin.set_fact:
+    docker_repo_url: "https://download.docker.com/linux/{{ ansible_facts['distribution'] | lower }}"
     docker_arch: >-
       {{ 'arm64' if ansible_facts['architecture'] == 'aarch64' else 'amd64' }}
 
@@ -14,7 +15,7 @@
 
 - name: Fetch Docker GPG key
   ansible.builtin.get_url:
-    url: https://download.docker.com/linux/ubuntu/gpg
+    url: "{{ docker_repo_url }}/gpg"
     dest: /etc/apt/keyrings/docker.asc
     owner: root
     group: root
@@ -24,7 +25,7 @@
   ansible.builtin.deb822_repository:
     name: docker
     types: deb
-    uris: https://download.docker.com/linux/ubuntu
+    uris: "{{ docker_repo_url }}"
     suites: "{{ ansible_facts['distribution_release'] }}"
     components: stable
     architectures: "{{ docker_arch }}"

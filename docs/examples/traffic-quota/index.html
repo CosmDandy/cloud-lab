@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="Three ways to visualize monthly VPN traffic quotas and measurement coverage.">
+  <title>Quota Lab — VPN traffic</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #24292c;
+      background: #f3f5ef;
+      --ink: #24292c;
+      --dim: #535c54;
+      --line: #d7dcd2;
+      --paper: #fcfdf9;
+      --night: #192321;
+      --muted: #acc0b6;
+      --panel-line: #3a4b44;
+      --oct: #bfaff9;
+      --nov: #b6e789;
+      --avg: #79ccc4;
+      --quota: #fac680;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; }
+    .wrap { width: min(1200px, calc(100% - 72px)); margin-inline: auto; }
+    .mast { border-bottom: 1px solid var(--line); background: var(--paper); }
+    .mast .wrap, .wordmark, .status, .chart-footer, .legend, .legend span {
+      display: flex; align-items: center;
+    }
+    .mast .wrap { min-height: 65px; justify-content: space-between; gap: 18px; }
+    .wordmark { gap: 10px; font-size: 15px; font-weight: 750; letter-spacing: -.025em; }
+    .logo { width: 29px; height: 29px; display: grid; place-items: center; border-radius: 8px; background: #d0efa8; border: 1px solid #aac986; }
+    .logo svg { width: 16px; height: 16px; }
+    .status, .eyebrow, .snapshot-label, .metric-label, .chart-kicker, .axis-label {
+      font: 650 11px/1.35 var(--mono); letter-spacing: .10em; text-transform: uppercase;
+    }
+    .status { gap: 9px; color: var(--dim); }
+    .status::before { content: ""; width: 7px; height: 7px; background: #68974c; border-radius: 50%; }
+    .intro { padding: 48px 0 29px; display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 24px; align-items: end; }
+    .eyebrow { color: #4a6942; margin: 0 0 13px; }
+    h1 { font-size: clamp(36px, 5.3vw, 68px); font-weight: 720; line-height: .99; letter-spacing: -.069em; margin: 0; }
+    .intro p:last-child { color: var(--dim); font-size: 16px; line-height: 1.5; margin: 17px 0 0; max-width: 535px; }
+    .snapshot { padding: 17px 18px; border: 1px solid var(--line); border-radius: 13px; background: var(--paper); }
+    .snapshot-label, .metric-label { color: var(--dim); }
+    .snapshot strong { display: block; font-size: 19px; margin-top: 6px; letter-spacing: -.025em; }
+    .snapshot small { display: block; margin-top: 5px; font-size: 12px; color: var(--dim); }
+    .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; margin-bottom: 22px; }
+    .metric { margin: 0; background: var(--paper); border: 1px solid var(--line); border-radius: 13px; padding: 15px 19px 16px; }
+    .metric dt, .metric dd { margin: 0; }
+    .metric dd { font-size: 33px; font-weight: 725; line-height: 1.06; letter-spacing: -.057em; margin-top: 8px; font-variant-numeric: tabular-nums; }
+    .metric small { display: block; font-size: 12px; line-height: 1.4; color: var(--dim); margin-top: 7px; }
+    .metric--lead { background: #e4efd7; border-color: #c9dbc1; }
+    .metric--peak dd { color: #8d4a19; }
+    .workbench { color: #edf6ec; background: var(--night); border: 1px solid #243b33; border-radius: 20px; box-shadow: 0 18px 34px -27px #1827209c; padding: 22px 24px 16px; }
+    .chart-header { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding-bottom: 17px; border-bottom: 1px solid var(--panel-line); }
+    .chart-kicker { color: #a7d29a; margin: 0 0 6px; }
+    .chart-header h2 { font-size: 22px; line-height: 1.2; margin: 0; letter-spacing: -.033em; }
+    .tabs { display: flex; gap: 4px; padding: 4px; background: #111a18; border: 1px solid #34463e; border-radius: 10px; flex-wrap: wrap; }
+    .tabs button { background: transparent; color: #c3d3ca; border: 1px solid transparent; border-radius: 6px; padding: 8px 11px; font: 620 12px/1.2 system-ui, sans-serif; cursor: pointer; white-space: nowrap; }
+    .tabs button:hover { color: white; background: #2a3932; }
+    .tabs button[aria-selected="true"] { background: #d8f0c4; color: #213521; border-color: #ddf7c7; }
+    .tabs button:focus-visible, .view:focus-visible { outline: 2px solid var(--quota); outline-offset: 3px; }
+    .view { min-height: 328px; padding-top: 15px; }
+    .chart-footer { color: var(--muted); justify-content: space-between; flex-wrap: wrap; gap: 6px 16px; border-top: 1px solid var(--panel-line); margin-top: 14px; padding-top: 13px; font-size: 12px; line-height: 1.4; }
+    .chart-footer p { margin: 0; }
+    .legend { gap: 6px 14px; flex-wrap: wrap; }
+    .legend span { gap: 6px; }
+    .key { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; background: var(--series); }
+    .key--line { border-radius: 0; height: 0; width: 15px; border-top: 1px dashed var(--quota); }
+    .oct { --series: var(--oct); }
+    .nov { --series: var(--nov); }
+    .avg { --series: var(--avg); }
+    .axis-label { color: var(--muted); margin: 0 0 13px; }
+    .comparison { position: relative; margin-left: 42px; margin-right: 1px; }
+    .grid, .columns { height: 242px; }
+    .grid { position: absolute; inset: 0 0 auto; pointer-events: none; }
+    .rule { position: absolute; top: var(--at); width: 100%; border-top: 1px solid #34453d; }
+    .rule small { position: absolute; color: #bccbc1; font: 10px var(--mono); right: calc(100% + 9px); top: -7px; }
+    .rule.quota { z-index: 1; border-top: 1px dashed var(--quota); }
+    .rule.quota small { color: var(--quota); }
+    .columns, .categories { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; }
+    .group { display: flex; justify-content: center; gap: min(1.05vw, 13px); align-items: end; padding-inline: 5px; }
+    .group:last-child, .categories span:last-child { border-left: 1px solid var(--panel-line); }
+    .bar { position: relative; width: clamp(10px, 3.4vw, 37px); height: var(--size); border-radius: 3px 3px 0 0; background-color: var(--series); }
+    .bar.partial, .lane-fill.partial { background-image: repeating-linear-gradient(135deg, #19312938 0 2px, transparent 2px 6px); }
+    .bar.over, .lane-fill.over { background-color: var(--quota); }
+    .bar-value { position: absolute; bottom: calc(100% + 5px); left: 50%; transform: translateX(-50%); white-space: nowrap; color: #eff8ed; font: 600 clamp(9px, 1vw, 12px) var(--mono); font-variant-numeric: tabular-nums; z-index: 2; }
+    .bar.over .bar-value { color: var(--quota); }
+    .categories span { padding-top: 12px; text-align: center; color: #daeadf; font: 12px var(--mono); white-space: nowrap; }
+    .categories span:last-child { color: var(--avg); font-weight: 700; }
+    .lane-heading, .lane { display: grid; grid-template-columns: minmax(75px, 118px) minmax(0, 1fr) 112px; gap: 16px; align-items: center; }
+    .lane-heading { color: var(--muted); font: 11px var(--mono); margin-bottom: 8px; }
+    .lane-scale { display: flex; justify-content: space-between; }
+    .lane { border-top: 1px solid var(--panel-line); min-height: 49px; }
+    .lane-label, .lane-num { font: 600 12px var(--mono); }
+    .lane-num { text-align: right; white-space: nowrap; }
+    .lane-num small { display: block; color: var(--muted); font: 400 10px/1.35 var(--mono); margin-top: 3px; }
+    .lane-track { height: 15px; position: relative; background: #2c4238; border-radius: 3px; }
+    .lane-track::after { content: ""; position: absolute; top: -4px; bottom: -4px; left: 100%; transform: translateX(-1px); border-left: 1px dashed var(--quota); }
+    .lane-fill { display: block; width: var(--size); height: 100%; border-radius: 3px; background: var(--series); }
+    .lane-num.over { color: var(--quota); }
+    .view-select { display: flex; align-items: center; gap: 10px; margin: 0 0 15px; }
+    .view-select label { color: var(--muted); font: 12px var(--mono); }
+    select { color: #edf6ec; background: #2b3c34; border: 1px solid #566e60; border-radius: 6px; padding: 5px 8px; font: inherit; font-size: 12px; }
+    select:focus-visible { outline: 2px solid var(--quota); outline-offset: 2px; }
+    .matrix { border-collapse: separate; border-spacing: 6px; margin: -4px -6px 0; width: calc(100% + 12px); }
+    .matrix :is(th, td) { text-align: left; font-size: 12px; }
+    .matrix th { padding: 6px 12px; color: #c3d3ca; }
+    .matrix td { padding: 9px 12px; border-radius: 6px; background: #344b3b; color: #e4f0e2; font-family: var(--mono); font-weight: 650; }
+    .matrix td.partial { background: #6a452d; color: #fff0d9; }
+    .matrix td small { display: inline-block; font: 400 11px system-ui, sans-serif; padding-left: 9px; }
+    .notes { display: flex; justify-content: space-between; gap: 24px; align-items: baseline; padding-block: 20px 26px; font-size: 12px; line-height: 1.5; color: var(--dim); }
+    .notes p { margin: 0; }
+    .notes strong { color: var(--ink); }
+    .notes a { color: #334e38; text-underline-offset: 3px; white-space: nowrap; }
+    @media (max-width: 760px) {
+      .wrap { width: calc(100% - 34px); }
+      .intro { grid-template-columns: 1fr; gap: 17px; padding-top: 35px; }
+      .snapshot { width: max-content; max-width: 100%; padding: 10px 13px; }
+      .chart-header { align-items: start; flex-direction: column; }
+      .workbench { padding-inline: 15px; }
+      .notes { flex-wrap: wrap; gap: 7px; }
+    }
+    @media (max-width: 460px) {
+      .wrap { width: calc(100% - 22px); }
+      .summary { gap: 5px; }
+      .metric { padding: 10px 7px; }
+      .metric-label { font-size: 9px; letter-spacing: .02em; }
+      .metric dd { font-size: 24px; }
+      .metric small { font-size: 10px; }
+      .workbench { padding-inline: 9px; }
+      .bar { width: clamp(9px, 3.5vw, 14px); }
+      .group { gap: 4px; padding-inline: 2px; }
+      .bar-value { display: none; }
+      .comparison { margin-left: 29px; }
+      .rule small { right: calc(100% + 4px); font-size: 9px; }
+      .categories span { font-size: 9px; }
+      .tabs button { padding: 7px; font-size: 11px; }
+      .chart-footer { font-size: 11px; }
+      .matrix :is(th,td) { padding-inline: 6px; }
+      .matrix td small { display: block; padding-left: 0; }
+      .lane-heading, .lane { gap: 8px; grid-template-columns: 54px minmax(0, 1fr) 90px; }
+      .lane-num small { font-size: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="mast">
+    <div class="wrap">
+      <div class="wordmark">
+        <span class="logo" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none"><path d="M3 16h14M5 13V9m5 4V4m5 9V7" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg></span>
+        Quota Lab
+      </div>
+      <span class="status">Static snapshot</span>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Network capacity / chart study</p>
+        <h1 id="page-title">Traffic quota utilization</h1>
+        <p>See how much room each VPN node has, where it crossed quota, and how much the measurements actually cover.</p>
+      </div>
+      <div class="snapshot">
+        <span class="snapshot-label">Closed billing months</span>
+        <strong>Oct–Nov 2026</strong>
+        <small>UTC · RX + TX · 1 TB per node per month</small>
+      </div>
+    </section>
+    <section class="summary" aria-label="Snapshot summary">
+      <dl class="metric metric--lead"><dt class="metric-label">Fleet average</dt><dd id="fleet-average"></dd><small>Observed share of 8 TB across both months</small></dl>
+      <dl class="metric metric--peak"><dt class="metric-label">Peak node month</dt><dd id="peak"></dd><small id="peak-label"></small></dl>
+      <dl class="metric"><dt class="metric-label">Lowest coverage</dt><dd id="lowest"></dd><small id="lowest-label"></small></dl>
+    </section>
+    <section class="workbench" aria-labelledby="chart-title">
+      <div class="chart-header">
+        <div><p class="chart-kicker">Visualization workbench</p><h2 id="chart-title">Month-by-month comparison</h2></div>
+        <div class="tabs" role="tablist" aria-label="Chart presentation">
+          <button type="button" id="comparison-tab" role="tab" aria-selected="true" aria-controls="view">Compare</button>
+          <button type="button" id="headroom-tab" role="tab" aria-selected="false" aria-controls="view" tabindex="-1">Headroom</button>
+          <button type="button" id="coverage-tab" role="tab" aria-selected="false" aria-controls="view" tabindex="-1">Coverage</button>
+        </div>
+      </div>
+      <div id="view" class="view" role="tabpanel" aria-labelledby="comparison-tab" tabindex="0"></div>
+      <div id="chart-footer" class="chart-footer"></div>
+      <noscript><p>Enable JavaScript to switch between the three chart examples.</p></noscript>
+    </section>
+    <footer class="notes">
+      <p><strong>Reading the numbers.</strong> The fleet uses total traffic ÷ total quota. Incomplete samples make observed usage a lower bound.</p>
+      <a href="https://grafana.cosmdandy.dev/d/remnawave-health">Live dashboard ↗</a>
+    </footer>
+  </main>
+  <script>
+    'use strict';
+    const nodes = [
+      { name: 'AMS-01', usage: [62.26, 47.25], coverage: [99.9, 100] },
+      { name: 'STO-01', usage: [104.07, 75.32], coverage: [99.9, 100] },
+      { name: 'STO-03', usage: [19.23, 14.23], coverage: [35.72, 50.37] },
+      { name: 'STO-04', usage: [30.17, 99.17], coverage: [37.4, 100] },
+    ];
+    const months = ['October', 'November'];
+    const mean = values => values.reduce((total, value) => total + value, 0) / values.length;
+    const format = value => value.toFixed(1);
+    const pct = value => `${format(value)}%`;
+    const fleet = {
+      name: 'Fleet',
+      usage: months.map((_, i) => mean(nodes.map(node => node.usage[i]))),
+      coverage: months.map((_, i) => Math.min(...nodes.map(node => node.coverage[i]))),
+    };
+    const rows = [...nodes, fleet];
+    const nodeMonths = nodes.flatMap(node => months.map((month, i) => ({
+      name: node.name, month, usage: node.usage[i], coverage: node.coverage[i],
+    })));
+    const peak = nodeMonths.reduce((a, b) => a.usage >= b.usage ? a : b);
+    const lowest = nodeMonths.reduce((a, b) => a.coverage <= b.coverage ? a : b);
+    document.querySelector('#fleet-average').textContent = `≥${pct(mean(fleet.usage))}`;
+    document.querySelector('#peak').textContent = pct(peak.usage);
+    document.querySelector('#peak-label').textContent = `${peak.name} · ${peak.month}`;
+    document.querySelector('#lowest').textContent = pct(lowest.coverage);
+    document.querySelector('#lowest-label').textContent = `${lowest.name} · ${lowest.month}`;
+
+    const view = document.querySelector('#view');
+    const footer = document.querySelector('#chart-footer');
+    const tabs = [...document.querySelectorAll('[role="tab"]')];
+    const title = document.querySelector('#chart-title');
+    const series = ['oct', 'nov', 'avg'];
+    const titles = ['Month-by-month comparison', 'Headroom before the quota', 'Measurement coverage'];
+    const legend = (key, label) => `<span><i class="key ${key}" aria-hidden="true"></i>${label}</span>`;
+    const quotaLegend = legend('key--line', '100% quota');
+    let period = 1;
+
+    function compare() {
+      const ticks = [125, 100, 75, 50, 25, 0];
+      const groups = rows.map(row => {
+        const values = [...row.usage, mean(row.usage)];
+        const coverage = [...row.coverage, Math.min(...row.coverage)];
+        return `<div class="group" role="group" aria-label="${row.name}">${values.map((value, i) => {
+          const partial = coverage[i] < 95;
+          const label = `${row.name}, ${[...months, 'two-month average'][i]}: ${partial ? 'at least ' : ''}${pct(value)}`;
+          return `<div class="bar ${series[i]}${partial ? ' partial' : ''}${value > 100 ? ' over' : ''}" style="--size:${value / 1.25}%" role="img" title="${label}" aria-label="${label}"><span class="bar-value" aria-hidden="true">${format(value)}${partial ? '*' : ''}</span></div>`;
+        }).join('')}</div>`;
+      });
+      view.innerHTML = `<p class="axis-label">Share of quota (%)</p><div class="comparison">
+        <div class="grid" aria-hidden="true">${ticks.map(n => `<div class="rule${n === 100 ? ' quota' : ''}" style="--at:${100 - n / 1.25}%"><small>${n}</small></div>`).join('')}</div>
+        <div class="columns">${groups.join('')}</div>
+        <div class="categories" aria-hidden="true">${rows.map(row => `<span>${row.name}</span>`).join('')}</div></div>`;
+      footer.innerHTML = `<div class="legend">${legend('oct', 'October')}${legend('nov', 'November')}${legend('avg', 'Two-month average')}${quotaLegend}</div><p>* Under 95% sample coverage; lower bound.</p>`;
+    }
+
+    function laneRows() {
+      const ranged = [...rows.slice(0, -1)].sort((a, b) => b.usage[period] - a.usage[period]);
+      document.querySelector('#lanes').innerHTML = [...ranged, fleet].map(row => {
+        const value = row.usage[period];
+        const partial = row.coverage[period] < 95;
+        const over = value > 100;
+        const gb = Math.round(Math.abs(100 - value) * 10 * (row === fleet ? nodes.length : 1));
+        const amount = `${gb} GB ${over ? 'over quota' : partial ? 'at most free' : 'free'}`;
+        return `<div class="lane"><span class="lane-label">${row.name}</span>
+          <div class="lane-track" role="img" title="${amount}" aria-label="${amount}"><span class="lane-fill ${series[period]}${partial ? ' partial' : ''}${over ? ' over' : ''}" style="--size:${value}%"></span></div>
+          <span class="lane-num${over ? ' over' : ''}">${partial ? '≥' : ''}${pct(value)}<small>${partial ? '≤' : ''}${gb} GB ${over ? 'over' : 'free'}</small></span></div>`;
+      }).join('');
+    }
+
+    function headroom() {
+      view.innerHTML = `<div class="view-select"><label for="period">Billing month</label><select id="period">${months.map((month, i) => `<option value="${i}"${i === period ? ' selected' : ''}>${month} 2026</option>`).join('')}</select></div>
+        <div class="lane-heading" aria-hidden="true"><span>Node</span><span class="lane-scale"><span>0%</span><span>100%</span></span><span></span></div><div id="lanes"></div>`;
+      document.querySelector('#period').addEventListener('change', event => { period = Number(event.target.value); laneRows(); });
+      laneRows();
+      footer.innerHTML = `<div class="legend">${quotaLegend}</div><p>Sorted by observed usage. Incomplete samples give an upper bound on free space.</p>`;
+    }
+
+    function coverage() {
+      view.innerHTML = `<p class="axis-label">Share of expected samples received</p>
+        <table class="matrix"><thead><tr><th scope="col">Node</th>${months.map(month => `<th scope="col">${month}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map(row => `<tr><th scope="row">${row.name}</th>${row.coverage.map(value => `<td${value < 95 ? ' class="partial"' : ''}>${pct(value)} <small>${value < 95 ? 'Incomplete' : 'Good'}</small></td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      footer.innerHTML = '<p>Fleet coverage is the lowest coverage of any node, not an average.</p><p>One expected sample every 15 seconds.</p>';
+    }
+
+    function activate(index, focus = false) {
+      tabs.forEach((tab, i) => { tab.setAttribute('aria-selected', String(i === index)); tab.tabIndex = i === index ? 0 : -1; });
+      view.setAttribute('aria-labelledby', tabs[index].id);
+      title.textContent = titles[index];
+      [compare, headroom, coverage][index]();
+      if (focus) tabs[index].focus();
+    }
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => activate(index));
+      tab.addEventListener('keydown', event => {
+        const next = { ArrowRight: (index + 1) % tabs.length, ArrowLeft: (index + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        activate(next, true);
+      });
+    });
+    activate(0);
+  </script>
+</body>
+</html>

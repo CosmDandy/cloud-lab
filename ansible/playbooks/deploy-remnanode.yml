@@ -12,14 +12,25 @@
   #   --limit hhh-sto-01   затем hhh-ams-01
   serial: 1
 
+  pre_tasks:
+    - name: Install VPN node support packages
+      ansible.builtin.apt:
+        name:
+          - nftables
+          - logrotate
+        state: present
+        cache_valid_time: 3600
+      tags: [firewall, remnanode, node_metrics]
+
   roles:
     - role: vpn_tuning
       tags: [vpn_tuning]
     - role: docker
       tags: [docker]
-    - role: remnanode
-      tags: [remnanode]
+    # Put the panel-only ACL in place before the node agent starts listening.
     - role: firewall
       tags: [firewall]
+    - role: remnanode
+      tags: [remnanode]
     - role: node_metrics
       tags: [node_metrics]

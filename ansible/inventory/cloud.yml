@@ -12,14 +12,7 @@ all:
     ansible_ssh_common_args: "-o StrictHostKeyChecking=accept-new -o PreferredAuthentications=publickey"
 
   children:
-    # Боевые ноды Remnawave. Контейнер remnanode развёрнут вне репозитория —
-    # роли для него нет, Ansible отвечает только за тюнинг ядра
-    # (playbooks/vpn-node-tune.yml). Адреса и страны сверены с панелью
-    # 03.08.2026; машины Mivocloud (miv-chi-01, miv-ldn-01) убраны — их нет
-    # ни в панели, ни в жизни.
-    #
-    # host_services не заданы: ноды разворачиваются отдельным плейбуком, а не
-    # site.yml.
+    # Remnawave nodes use playbooks/deploy-remnanode.yml instead of site.yml.
     vpn_nodes:
       vars:
         ansible_user: root
@@ -56,6 +49,9 @@ all:
         hhh-sto-04:
           ansible_host: 167.104.105.157
           country_code: "SE"
+        ser-ams-01:
+          ansible_host: 68.164.16.176
+          country_code: "NL"
 
     # Control plane: headscale, headplane, traefik, OIDC, панель, наблюдаемость.
     # Адреса статические намеренно — динамический inventory-плагин вернул бы
