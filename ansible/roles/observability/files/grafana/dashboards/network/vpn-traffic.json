@@ -9,7 +9,7 @@
   "timezone": "browser",
   "graphTooltip": 1,
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "1m",
   "time": {
     "from": "now-7d",
@@ -992,7 +992,7 @@
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "desc"
+          "sort": "none"
         }
       },
       "targets": [
@@ -1001,20 +1001,9 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "sum by (node_name) (rate(remnawave_node_inbound_download_bytes[$__rate_interval]) * on (node_uuid) group_left (node_name) remnawave_node_basic_info{node_name=~\"$node\"})",
-          "legendFormat": "{{node_name}}",
+          "expr": "sort_by_label(label_join(union(label_set((sum by (node_name) (rate(remnawave_node_inbound_download_bytes[$__rate_interval]) * on (node_uuid) group_left (node_name) remnawave_node_basic_info{node_name=~\"$node\"})), \"node_series\", \"\"), label_set((sum by (node_name) (rate(remnawave_node_inbound_upload_bytes[$__rate_interval]) * on (node_uuid) group_left (node_name) remnawave_node_basic_info{node_name=~\"$node\"})), \"node_series\", \" · приём\")), \"node_legend\", \"\", \"node_name\", \"node_series\"), \"node_name\", \"node_series\")",
+          "legendFormat": "{{node_legend}}",
           "refId": "A",
-          "range": true,
-          "interval": "5m"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "expr": "sum by (node_name) (rate(remnawave_node_inbound_upload_bytes[$__rate_interval]) * on (node_uuid) group_left (node_name) remnawave_node_basic_info{node_name=~\"$node\"})",
-          "legendFormat": "{{node_name}} · приём",
-          "refId": "B",
           "range": true,
           "interval": "5m"
         }
@@ -1123,7 +1112,7 @@
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "desc"
+          "sort": "none"
         }
       },
       "targets": [
@@ -1132,7 +1121,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "sum by (node_name) ((increase(remnawave_node_inbound_download_bytes[1h] offset -1h) + increase(remnawave_node_inbound_upload_bytes[1h] offset -1h)) * on (node_uuid) group_left (node_name) remnawave_node_basic_info{node_name=~\"$node\"})",
+          "expr": "sort_by_label((sum by (node_name) ((increase(remnawave_node_inbound_download_bytes[1h] offset -1h) + increase(remnawave_node_inbound_upload_bytes[1h] offset -1h)) * on (node_uuid) group_left (node_name) remnawave_node_basic_info{node_name=~\"$node\"})), \"node_name\")",
           "legendFormat": "{{node_name}}",
           "refId": "A",
           "range": true,
@@ -1524,7 +1513,7 @@
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "desc"
+          "sort": "none"
         }
       },
       "targets": [
@@ -1533,19 +1522,9 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "sum by (instance) (rate(hy2_tx_bytes_total{instance=~\"$node\"}[$__rate_interval])) * 8",
-          "legendFormat": "{{instance}}",
+          "expr": "sort_by_label(label_join(union(label_set((sum by (instance) (rate(hy2_tx_bytes_total{instance=~\"$node\"}[$__rate_interval])) * 8), \"node_series\", \"\"), label_set((sum by (instance) (rate(hy2_rx_bytes_total{instance=~\"$node\"}[$__rate_interval])) * 8), \"node_series\", \" · приём\")), \"node_legend\", \"\", \"instance\", \"node_series\"), \"instance\", \"node_series\")",
+          "legendFormat": "{{node_legend}}",
           "refId": "A",
-          "range": true
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "expr": "sum by (instance) (rate(hy2_rx_bytes_total{instance=~\"$node\"}[$__rate_interval])) * 8",
-          "legendFormat": "{{instance}} · приём",
-          "refId": "B",
           "range": true
         }
       ]
@@ -1760,7 +1739,7 @@
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "desc"
+          "sort": "none"
         }
       },
       "targets": [
@@ -1769,19 +1748,9 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "(100 * rate(node_tcp_dsack_received_total{instance=~\"$node\"}[1h]) / rate(node_tcp_retrans_segs_total{instance=~\"$node\"}[1h]) and increase(node_tcp_retrans_segs_total{instance=~\"$node\"}[1h]) > 1000) and on (instance) xray_up{instance=~\"$node\"}",
-          "legendFormat": "{{instance}} · повтор был лишним",
+          "expr": "sort_by_label(label_join(union(label_set(((100 * rate(node_tcp_dsack_received_total{instance=~\"$node\"}[1h]) / rate(node_tcp_retrans_segs_total{instance=~\"$node\"}[1h]) and increase(node_tcp_retrans_segs_total{instance=~\"$node\"}[1h]) > 1000) and on (instance) xray_up{instance=~\"$node\"}), \"node_series\", \" · повтор был лишним\"), label_set(((100 * rate(node_tcp_lost_retransmit_total{instance=~\"$node\"}[1h]) / rate(node_tcp_retrans_segs_total{instance=~\"$node\"}[1h]) and increase(node_tcp_retrans_segs_total{instance=~\"$node\"}[1h]) > 1000) and on (instance) xray_up{instance=~\"$node\"}), \"node_series\", \" · потерялся сам повтор\")), \"node_legend\", \"\", \"instance\", \"node_series\"), \"instance\", \"node_series\")",
+          "legendFormat": "{{node_legend}}",
           "refId": "A",
-          "range": true
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "victoriametrics"
-          },
-          "expr": "(100 * rate(node_tcp_lost_retransmit_total{instance=~\"$node\"}[1h]) / rate(node_tcp_retrans_segs_total{instance=~\"$node\"}[1h]) and increase(node_tcp_retrans_segs_total{instance=~\"$node\"}[1h]) > 1000) and on (instance) xray_up{instance=~\"$node\"}",
-          "legendFormat": "{{instance}} · потерялся сам повтор",
-          "refId": "B",
           "range": true
         }
       ]
@@ -1920,6 +1889,17 @@
           "options": {}
         },
         {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "node",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
           "id": "groupingToMatrix",
           "options": {
             "columnField": "node",
@@ -2012,7 +1992,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "avg by (node) (avg_over_time(vpn_probe_success_ratio{instance=~\"$probe\"}[$__interval] offset -$__interval) unless on (instance, host) (last_over_time(vpn_probe_host_enabled{instance=~\"$probe\"}[15m]) == 0)) or (max by (node) (last_over_time(vpn_probe_host_enabled{instance=~\"$probe\"}[15m]) == 0) - 1)",
+          "expr": "sort_by_label((avg by (node) (avg_over_time(vpn_probe_success_ratio{instance=~\"$probe\"}[$__interval] offset -$__interval) unless on (instance, host) (last_over_time(vpn_probe_host_enabled{instance=~\"$probe\"}[15m]) == 0)) or (max by (node) (last_over_time(vpn_probe_host_enabled{instance=~\"$probe\"}[15m]) == 0) - 1)), \"node\")",
           "legendFormat": "{{node}}",
           "refId": "A",
           "range": true,
@@ -2214,7 +2194,7 @@
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "desc"
+          "sort": "none"
         }
       },
       "targets": [
@@ -2223,7 +2203,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "avg by (node) (avg_over_time(vpn_probe_latency_seconds{instance=~\"$probe\"}[$__interval] offset -$__interval) unless on (instance, host) (last_over_time(vpn_probe_host_enabled{instance=~\"$probe\"}[15m]) == 0))",
+          "expr": "sort_by_label((avg by (node) (avg_over_time(vpn_probe_latency_seconds{instance=~\"$probe\"}[$__interval] offset -$__interval) unless on (instance, host) (last_over_time(vpn_probe_host_enabled{instance=~\"$probe\"}[15m]) == 0))), \"node\")",
           "legendFormat": "{{node}}",
           "refId": "A",
           "range": true,
@@ -2289,7 +2269,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "avg by (node) (avg_over_time(vpn_probe_transfer_success{instance=~\"$probe\"}[$__interval] offset -$__interval) unless on (instance, host) (last_over_time(vpn_probe_host_enabled{instance=~\"$probe\"}[15m]) == 0))",
+          "expr": "sort_by_label((avg by (node) (avg_over_time(vpn_probe_transfer_success{instance=~\"$probe\"}[$__interval] offset -$__interval) unless on (instance, host) (last_over_time(vpn_probe_host_enabled{instance=~\"$probe\"}[15m]) == 0))), \"node\")",
           "legendFormat": "{{node}}",
           "refId": "A",
           "range": true,
@@ -2430,7 +2410,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "min by (node) (label_replace(avg_over_time(gatus_results_endpoint_success{group=\"vpn nodes\"}[$__interval]), \"node\", \"$1\", \"name\", \"(hhh-[a-z]+-[0-9]+)-.*\"))",
+          "expr": "sort_by_label((min by (node) (label_replace(avg_over_time(gatus_results_endpoint_success{group=\"vpn nodes\"}[$__interval]), \"node\", \"$1\", \"name\", \"(hhh-[a-z]+-[0-9]+)-.*\"))), \"node\")",
           "legendFormat": "{{node}}",
           "refId": "A",
           "range": true,
@@ -2488,7 +2468,7 @@
         },
         "tooltip": {
           "mode": "multi",
-          "sort": "desc"
+          "sort": "none"
         }
       },
       "targets": [
@@ -2497,7 +2477,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "label_replace(max by (name) (gatus_results_duration_seconds{group=\"vpn nodes\", type=\"TCP\"}) and on (name) (gatus_results_endpoint_success == 1), \"node\", \"$1\", \"name\", \"(hhh-[a-z]+-[0-9]+)-.*\")",
+          "expr": "sort_by_label((label_replace(max by (name) (gatus_results_duration_seconds{group=\"vpn nodes\", type=\"TCP\"}) and on (name) (gatus_results_endpoint_success == 1), \"node\", \"$1\", \"name\", \"(hhh-[a-z]+-[0-9]+)-.*\")), \"node\")",
           "legendFormat": "{{node}}",
           "refId": "A",
           "range": true

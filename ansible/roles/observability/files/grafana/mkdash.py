@@ -387,6 +387,36 @@ def quota_query(result):
 ) {result}"""
 
 
+def quota_forecast_query(result):
+    # At the start of the month, fill the seven-day window with prior days.
+    # Use their pace only for future days, never for the observed month total.
+    return f"""WITH (
+  as_of = now(),
+  midnight = floor(as_of / 86400) * 86400,
+  elapsed_days = day_of_month(midnight) - 1,
+  month_start = midnight - elapsed_days * 86400,
+  month_total(daily) = sum_over_time((daily if (time() > month_start))[31d:1d] @ midnight),
+  roster = group by (node_uuid, node_name) (remnawave_node_basic_info @ as_of),
+  by_node(values) = sum by (node_name) (values * on (node_uuid) group_left (node_name) roster),
+  zero = sum by (node_name) (roster * 0),
+  rx = remnawave_node_network_rx_bytes_total,
+  tx = remnawave_node_network_tx_bytes_total,
+  daily_gb = (increase(rx[1d]) + increase(tx[1d])) / 1e9,
+  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,
+  used_gb = by_node(month_total(daily_gb)),
+  coverage = clamp_max(100 * by_node(month_total(samples)) / (elapsed_days * 5760), 100)
+    or (zero if (elapsed_days > 0)),
+  prior = (daily_gb if (samples >= 0.95 * 5760) if (time() <= month_start))[7d:1d] @ midnight,
+  prior_gb = by_node(sum_over_time(prior)) or zero,
+  prior_days = by_node(count_over_time(prior)) or zero,
+  pace_days = elapsed_days + prior_days,
+  actual = used_gb or (zero if (elapsed_days == 0)),
+  forecast_gb = (actual + (days_in_month(midnight) - elapsed_days) * (actual + prior_gb) / pace_days)
+    if (pace_days >= 3) if ((coverage >= 95) or (zero if (elapsed_days == 0))),
+  quota_pct(gb) = 100 * gb / {HOSTER_LIMIT / 1e9:.0f}
+) {result}"""
+
+
 # Receive series carry this legend suffix; mirrored() draws them below zero.
 RX = " · приём"
 
@@ -488,6 +518,17 @@ def table(pid, title, x, y, w, h, columns, desc=""):
     }
 
 
+def sort_rows(field):
+    return {"id": "sortBy", "options": {"sort": [{"field": field, "desc": False}]}}
+
+
+def sort_node_rows(p):
+    p["transformations"][-1]["options"]["renameByName"]["node_name"] = "Нода"
+    p["transformations"].append(sort_rows("Нода"))
+    if p["type"] == "table":
+        p["options"]["sortBy"] = [{"displayName": "Нода", "desc": False}]
+
+
 def quota_bars(p, orientation, threshold):
     p["type"] = "barchart"
     p["options"] = {
@@ -517,8 +558,43 @@ def quota_bars(p, orientation, threshold):
     return p
 
 
+def sort_node_series(p):
+    targets = p.get("targets", [])
+    node_targets = []
+    for t in targets:
+        m = re.fullmatch(
+            r"\{\{(node_name|instance|node)\}\}(.*)", t.get("legendFormat", "")
+        )
+        if m:
+            node_targets.append((t, *m.groups()))
+    if not node_targets:
+        return
+    if "tooltip" in p["options"]:
+        p["options"]["tooltip"]["sort"] = "none"
+    labels = {label for _, label, _ in node_targets}
+    if len(node_targets) > 1 and len(node_targets) == len(targets) and len(labels) == 1:
+        # Sort the combined vector so a node's receive/send lines stay together.
+        label = labels.pop()
+        series = ", ".join(
+            f'label_set(({t["expr"]}), "node_series", {json.dumps(suffix, ensure_ascii=False)})'
+            for t, _, suffix in node_targets
+        )
+        joined = f'label_join(union({series}), "node_legend", "", "{label}", "node_series")'
+        p["targets"] = [
+            dict(
+                targets[0],
+                expr=f'sort_by_label({joined}, "{label}", "node_series")',
+                legendFormat="{{node_legend}}",
+            )
+        ]
+    else:
+        for t, label, _ in node_targets:
+            t["expr"] = f'sort_by_label(({t["expr"]}), "{label}")'
+
+
 def dump(name, dashboard, probe=False, node_var=NODE_VAR):
     for p in dashboard["panels"]:
+        sort_node_series(p)
         for t in p.get("targets", []):
             t["expr"] = scoped(t["expr"])
             if probe:
@@ -1266,6 +1342,7 @@ probe_now = {
     "transformations": [
         {"id": "labelsToFields", "options": {"mode": "columns"}},
         {"id": "merge", "options": {}},
+        sort_rows("node"),
         {
             "id": "groupingToMatrix",
             "options": {
@@ -1479,7 +1556,7 @@ traffic = {
     "timezone": "browser",
     "graphTooltip": 1,
     "schemaVersion": 39,
-    "version": 2,
+    "version": 3,
     "refresh": "1m",
     "time": {"from": "now-7d", "to": "now"},
     "editable": True,
@@ -1676,7 +1753,7 @@ panels.append(
 )
 y += 7
 
-panels.append(row(101, "Утилизация квоты · два закрытых месяца", y))
+panels.append(row(101, "Утилизация квоты", y))
 y += 1
 quota_steps = [
     {"color": "green", "value": None},
@@ -1748,7 +1825,7 @@ for pid, title, x, width, measure, desc in (
     )
     quota["fieldConfig"]["defaults"]["min"] = 0
     quota["fieldConfig"]["defaults"]["custom"]["axisSoftMax"] = 125
-    quota["transformations"][-1]["options"]["renameByName"]["node_name"] = "Нода"
+    sort_node_rows(quota)
     if measure == "pool_usage":
         quota["options"]["groupWidth"] = 0.95
     panels.append(quota)
@@ -1808,9 +1885,44 @@ for override in coverage["fieldConfig"]["overrides"]:
         },
     ]
 for p in (headroom, coverage):
-    p["transformations"][-1]["options"]["renameByName"]["node_name"] = "Нода"
+    sort_node_rows(p)
 panels += [headroom, coverage]
 y += 9
+
+panels.append(row(104, "Прогноз на текущий месяц", y))
+y += 1
+forecast = table(
+    22,
+    "Трафик и утилизация к концу месяца",
+    0,
+    y,
+    24,
+    7,
+    [
+        (quota_forecast_query("used_gb"), "Факт, ГБ", "none"),
+        (quota_forecast_query("quota_pct(used_gb)"), "Факт, % квоты", "percent"),
+        (quota_forecast_query("forecast_gb"), "Прогноз, ГБ", "none"),
+        (quota_forecast_query("quota_pct(forecast_gb)"), "Прогноз, % квоты", "percent"),
+        (quota_forecast_query("coverage"), "Покрытие", "percent"),
+    ],
+    desc="Факт — приём и отдача за завершённые сутки текущего месяца UTC. "
+    "Прогноз добавляет к факту среднесуточный расход на оставшиеся дни. "
+    "Пока в текущем месяце меньше семи полных суток, темп дополняет конец прошлого "
+    "месяца: берутся сутки с покрытием от 95 % из последних семи. "
+    "Нужно не меньше трёх суток для расчёта темпа и покрытие от 95 % за завершённые "
+    "сутки текущего месяца. При пропусках факт — нижняя оценка. Квота — 1 ТБ на ноду. "
+    "Выбранный диапазон дашборда не влияет на расчёт.",
+)
+forecast["fieldConfig"]["defaults"]["noValue"] = "—"
+for index, steps in ((3, quota_steps), (4, coverage_steps)):
+    forecast["fieldConfig"]["overrides"][index]["properties"] += [
+        {"id": "custom.cellOptions", "value": {"type": "color-background"}},
+        {"id": "color", "value": {"mode": "thresholds"}},
+        {"id": "thresholds", "value": {"mode": "absolute", "steps": steps}},
+    ]
+sort_node_rows(forecast)
+panels.append(forecast)
+y += 7
 
 panels.append(row(100, "Инфраструктура", y))
 y += 1
@@ -1854,12 +1966,12 @@ dump(
         "uid": "remnawave-health",
         "title": "Nodes · health",
         "description": "Состояние нод, онлайн, нагрузка CPU и память, расход трафика, "
-        "утилизация месячной квоты, сервисы и сертификаты.",
+        "утилизация и прогноз месячной квоты, сервисы и сертификаты.",
         "tags": ["vpn", "remnawave"],
         "timezone": "browser",
         "graphTooltip": 1,
         "schemaVersion": 39,
-        "version": 8,
+        "version": 10,
         "refresh": "1m",
         "time": {"from": "now-7d", "to": "now"},
         "editable": True,
