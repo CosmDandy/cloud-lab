@@ -9,7 +9,7 @@
   "timezone": "browser",
   "graphTooltip": 1,
   "schemaVersion": 39,
-  "version": 10,
+  "version": 11,
   "refresh": "1m",
   "time": {
     "from": "now-7d",
@@ -403,7 +403,7 @@
     {
       "id": 9,
       "type": "bargauge",
-      "title": "Расход трафика с начала месяца (интерфейс, приём + отдача)",
+      "title": "HostHatch · расход с начала месяца (приём + отдача)",
       "description": "Столько насчитает хостер: каждый байт на интерфейсе ВМ, в обе стороны. Лимит HostHatch — 1 ТБ в месяц на ноду: жёлтый с 800 ГБ, красный с 1 ТБ. Счётчик панели remnawave меньше: он видит только трафик xray.",
       "datasource": {
         "type": "prometheus",
@@ -458,7 +458,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "sort_by_label((label_replace(sum by (node_uuid) (increase(remnawave_node_network_rx_bytes_total[$__range]) + increase(remnawave_node_network_tx_bytes_total[$__range])) * on (node_uuid) group_left (node_name) remnawave_node_basic_info{node_name=~\"$node\"}, \"instance\", \"$1\", \"node_name\", \"(.*)\")), \"instance\")",
+          "expr": "sort_by_label((label_replace(sum by (node_uuid) (increase(remnawave_node_network_rx_bytes_total[$__range]) + increase(remnawave_node_network_tx_bytes_total[$__range])) * on (node_uuid) group_left (node_name) remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"}, \"instance\", \"$1\", \"node_name\", \"(.*)\")), \"instance\")",
           "legendFormat": "{{instance}}",
           "refId": "A",
           "range": false,
@@ -471,7 +471,7 @@
       "id": 10,
       "type": "timeseries",
       "title": "Расход трафика по дням (интерфейс, приём + отдача)",
-      "description": "Календарные сутки в часовом поясе браузера; последний столбец — сегодня с полуночи. Ноды сложены друг на друга: высота столбца — весь трафик VPN за сутки, цвет — доля каждой ноды. Лимит считается по ноде: чтобы уложиться в 1 ТБ за 30 дней, одной ноде нужно в среднем не больше 33 ГБ в сутки.",
+      "description": "Календарные сутки в часовом поясе браузера; последний столбец — сегодня с полуночи. Ноды сложены друг на друга: высота столбца — весь трафик VPN за сутки, цвет — доля каждой ноды. Это объём на интерфейсах, а не расход квоты провайдера.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -599,13 +599,318 @@
       ]
     },
     {
-      "id": 101,
+      "id": 105,
       "type": "row",
-      "title": "Утилизация квоты",
+      "title": "Servury · ser-ams-01 · 2 ТБ / 31 день",
       "collapsed": false,
       "gridPos": {
         "x": 0,
         "y": 36,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "Учтённый трафик",
+      "description": "Максимум из накопленных значений приёма и отдачи за весь период. Оценка по интерфейсу ВМ; пропуски измерений могут занизить расход.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Нет даты периода",
+                  "color": "gray"
+                },
+                "-2": {
+                  "text": "Нет данных",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "vector(-1)",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "stat",
+      "title": "Оплаченная квота",
+      "description": "Доля от 2 ТБ за оплаченные дни текущего периода. Дата окончания оплаты задаётся по кабинету Servury.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 37,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decbytes",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Нет даты периода",
+                  "color": "gray"
+                },
+                "-2": {
+                  "text": "Нет данных",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "vector(-1)",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "type": "stat",
+      "title": "Использовано",
+      "description": "Доля оплаченной квоты. После её исчерпания порт ограничен до 10 Мбит/с до сброса, без доплаты и отключения.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 37,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 80
+              },
+              {
+                "color": "red",
+                "value": 100
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Нет даты периода",
+                  "color": "gray"
+                },
+                "-2": {
+                  "text": "Нет данных",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "vector(-1)",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "stat",
+      "title": "Следующий сброс",
+      "description": "Расчётное окно длится 31 день с даты создания ВМ. Продление не сбрасывает накопленный расход.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 37,
+        "w": 6,
+        "h": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeAsIso",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "Нет даты периода",
+                  "color": "gray"
+                },
+                "-2": {
+                  "text": "Нет данных",
+                  "color": "gray"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto",
+        "colorMode": "none",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "vector(-1)",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ]
+    },
+    {
+      "id": 101,
+      "type": "row",
+      "title": "HostHatch · утилизация квоты",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 41,
         "w": 24,
         "h": 1
       },
@@ -622,7 +927,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 37,
+        "y": 42,
         "w": 4,
         "h": 10
       },
@@ -669,7 +974,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) (pool_usage(previous_cutoff) + pool_usage(cutoff)) / 2",
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) (pool_usage(previous_cutoff) + pool_usage(cutoff)) / 2",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -688,7 +993,7 @@
       },
       "gridPos": {
         "x": 4,
-        "y": 37,
+        "y": 42,
         "w": 12,
         "h": 10
       },
@@ -808,7 +1113,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(node_usage(previous_cutoff))",
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(node_usage(previous_cutoff))",
           "refId": "A",
           "instant": true,
           "range": false,
@@ -819,7 +1124,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(node_usage(cutoff))",
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(node_usage(cutoff))",
           "refId": "B",
           "instant": true,
           "range": false,
@@ -830,7 +1135,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial((node_usage(previous_cutoff) + node_usage(cutoff)) / 2)",
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial((node_usage(previous_cutoff) + node_usage(cutoff)) / 2)",
           "refId": "C",
           "instant": true,
           "range": false,
@@ -880,7 +1185,7 @@
       },
       "gridPos": {
         "x": 16,
-        "y": 37,
+        "y": 42,
         "w": 8,
         "h": 10
       },
@@ -1001,7 +1306,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(label_set(pool_usage(previous_cutoff), \"node_name\", \"Весь пул\"))",
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(label_set(pool_usage(previous_cutoff), \"node_name\", \"Весь пул\"))",
           "refId": "A",
           "instant": true,
           "range": false,
@@ -1012,7 +1317,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(label_set(pool_usage(cutoff), \"node_name\", \"Весь пул\"))",
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(label_set(pool_usage(cutoff), \"node_name\", \"Весь пул\"))",
           "refId": "B",
           "instant": true,
           "range": false,
@@ -1023,7 +1328,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(label_set((pool_usage(previous_cutoff) + pool_usage(cutoff)) / 2, \"node_name\", \"Весь пул\"))",
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(label_set((pool_usage(previous_cutoff) + pool_usage(cutoff)) / 2, \"node_name\", \"Весь пул\"))",
           "refId": "C",
           "instant": true,
           "range": false,
@@ -1073,7 +1378,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 47,
+        "y": 52,
         "w": 15,
         "h": 9
       },
@@ -1168,7 +1473,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(headroom(previous_cutoff))",
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(headroom(previous_cutoff))",
           "refId": "A",
           "instant": true,
           "range": false,
@@ -1179,7 +1484,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(headroom(cutoff))",
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) mark_partial(headroom(cutoff))",
           "refId": "B",
           "instant": true,
           "range": false,
@@ -1228,7 +1533,7 @@
       },
       "gridPos": {
         "x": 15,
-        "y": 47,
+        "y": 52,
         "w": 9,
         "h": 9
       },
@@ -1348,7 +1653,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) coverage(previous_cutoff)",
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) coverage(previous_cutoff)",
           "refId": "A",
           "instant": true,
           "range": false,
@@ -1359,7 +1664,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) coverage(cutoff)",
+          "expr": "WITH (\n  cutoff = floor(now() / 86400) * 86400 - (day_of_month(now()) - 1) * 86400,\n  previous_cutoff = cutoff - days_in_month(cutoff - 1) * 86400,\n  month_total(daily, boundary) = sum_over_time(\n    (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary\n  ),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ now()),\n  by_node(values) = sum by (node_name) (\n    values * on (node_uuid) group_left (node_name) roster\n  ),\n  with_pool(values, pool) = values or label_set(pool, \"node_name\", \"Весь пул\"),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  node_usage(boundary) = 100 * by_node(month_total(increase(rx[1d]) + increase(tx[1d]), boundary)) / 1000000000000,\n  pool_usage(boundary) = sum(node_usage(boundary)) / count(roster),\n  usage(boundary) = with_pool(node_usage(boundary), pool_usage(boundary)),\n  budget_gb = with_pool(group by (node_name) (roster), count(roster)) * 1000,\n  headroom(boundary) = (1 - usage(boundary) / 100) * budget_gb,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  node_coverage(boundary) = clamp_max(\n    100 * by_node(month_total(samples, boundary)) / (days_in_month(boundary - 1) * 5760), 100\n  ) or sum by (node_name) (roster * 0),\n  coverage(boundary) = with_pool(node_coverage(boundary), min(node_coverage(boundary))),\n  incomplete = (coverage(previous_cutoff) < 95) or (coverage(cutoff) < 95),\n  mark_partial(values) = label_replace(\n    values and on (node_name) incomplete, \"node_name\", \"$1 *\", \"node_name\", \"(.*)\"\n  ) or (values unless on (node_name) incomplete)\n) coverage(cutoff)",
           "refId": "B",
           "instant": true,
           "range": false,
@@ -1400,11 +1705,11 @@
     {
       "id": 104,
       "type": "row",
-      "title": "Прогноз на текущий месяц",
+      "title": "HostHatch · прогноз на текущий месяц",
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 56,
+        "y": 61,
         "w": 24,
         "h": 1
       },
@@ -1421,7 +1726,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 57,
+        "y": 62,
         "w": 24,
         "h": 7
       },
@@ -1591,7 +1896,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  as_of = now(),\n  midnight = floor(as_of / 86400) * 86400,\n  elapsed_days = day_of_month(midnight) - 1,\n  month_start = midnight - elapsed_days * 86400,\n  month_total(daily) = sum_over_time((daily if (time() > month_start))[31d:1d] @ midnight),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ as_of),\n  by_node(values) = sum by (node_name) (values * on (node_uuid) group_left (node_name) roster),\n  zero = sum by (node_name) (roster * 0),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  daily_gb = (increase(rx[1d]) + increase(tx[1d])) / 1e9,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  used_gb = by_node(month_total(daily_gb)),\n  coverage = clamp_max(100 * by_node(month_total(samples)) / (elapsed_days * 5760), 100)\n    or (zero if (elapsed_days > 0)),\n  prior = (daily_gb if (samples >= 0.95 * 5760) if (time() <= month_start))[7d:1d] @ midnight,\n  prior_gb = by_node(sum_over_time(prior)) or zero,\n  prior_days = by_node(count_over_time(prior)) or zero,\n  pace_days = elapsed_days + prior_days,\n  actual = used_gb or (zero if (elapsed_days == 0)),\n  forecast_gb = (actual + (days_in_month(midnight) - elapsed_days) * (actual + prior_gb) / pace_days)\n    if (pace_days >= 3) if ((coverage >= 95) or (zero if (elapsed_days == 0))),\n  quota_pct(gb) = 100 * gb / 1000\n) used_gb",
+          "expr": "WITH (\n  as_of = now(),\n  midnight = floor(as_of / 86400) * 86400,\n  elapsed_days = day_of_month(midnight) - 1,\n  month_start = midnight - elapsed_days * 86400,\n  month_total(daily) = sum_over_time((daily if (time() > month_start))[31d:1d] @ midnight),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ as_of),\n  by_node(values) = sum by (node_name) (values * on (node_uuid) group_left (node_name) roster),\n  zero = sum by (node_name) (roster * 0),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  daily_gb = (increase(rx[1d]) + increase(tx[1d])) / 1e9,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  used_gb = by_node(month_total(daily_gb)),\n  coverage = clamp_max(100 * by_node(month_total(samples)) / (elapsed_days * 5760), 100)\n    or (zero if (elapsed_days > 0)),\n  prior = (daily_gb if (samples >= 0.95 * 5760) if (time() <= month_start))[7d:1d] @ midnight,\n  prior_gb = by_node(sum_over_time(prior)) or zero,\n  prior_days = by_node(count_over_time(prior)) or zero,\n  pace_days = elapsed_days + prior_days,\n  actual = used_gb or (zero if (elapsed_days == 0)),\n  forecast_gb = (actual + (days_in_month(midnight) - elapsed_days) * (actual + prior_gb) / pace_days)\n    if (pace_days >= 3) if ((coverage >= 95) or (zero if (elapsed_days == 0))),\n  quota_pct(gb) = 100 * gb / 1000\n) used_gb",
           "refId": "A",
           "instant": true,
           "range": false,
@@ -1602,7 +1907,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  as_of = now(),\n  midnight = floor(as_of / 86400) * 86400,\n  elapsed_days = day_of_month(midnight) - 1,\n  month_start = midnight - elapsed_days * 86400,\n  month_total(daily) = sum_over_time((daily if (time() > month_start))[31d:1d] @ midnight),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ as_of),\n  by_node(values) = sum by (node_name) (values * on (node_uuid) group_left (node_name) roster),\n  zero = sum by (node_name) (roster * 0),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  daily_gb = (increase(rx[1d]) + increase(tx[1d])) / 1e9,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  used_gb = by_node(month_total(daily_gb)),\n  coverage = clamp_max(100 * by_node(month_total(samples)) / (elapsed_days * 5760), 100)\n    or (zero if (elapsed_days > 0)),\n  prior = (daily_gb if (samples >= 0.95 * 5760) if (time() <= month_start))[7d:1d] @ midnight,\n  prior_gb = by_node(sum_over_time(prior)) or zero,\n  prior_days = by_node(count_over_time(prior)) or zero,\n  pace_days = elapsed_days + prior_days,\n  actual = used_gb or (zero if (elapsed_days == 0)),\n  forecast_gb = (actual + (days_in_month(midnight) - elapsed_days) * (actual + prior_gb) / pace_days)\n    if (pace_days >= 3) if ((coverage >= 95) or (zero if (elapsed_days == 0))),\n  quota_pct(gb) = 100 * gb / 1000\n) quota_pct(used_gb)",
+          "expr": "WITH (\n  as_of = now(),\n  midnight = floor(as_of / 86400) * 86400,\n  elapsed_days = day_of_month(midnight) - 1,\n  month_start = midnight - elapsed_days * 86400,\n  month_total(daily) = sum_over_time((daily if (time() > month_start))[31d:1d] @ midnight),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ as_of),\n  by_node(values) = sum by (node_name) (values * on (node_uuid) group_left (node_name) roster),\n  zero = sum by (node_name) (roster * 0),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  daily_gb = (increase(rx[1d]) + increase(tx[1d])) / 1e9,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  used_gb = by_node(month_total(daily_gb)),\n  coverage = clamp_max(100 * by_node(month_total(samples)) / (elapsed_days * 5760), 100)\n    or (zero if (elapsed_days > 0)),\n  prior = (daily_gb if (samples >= 0.95 * 5760) if (time() <= month_start))[7d:1d] @ midnight,\n  prior_gb = by_node(sum_over_time(prior)) or zero,\n  prior_days = by_node(count_over_time(prior)) or zero,\n  pace_days = elapsed_days + prior_days,\n  actual = used_gb or (zero if (elapsed_days == 0)),\n  forecast_gb = (actual + (days_in_month(midnight) - elapsed_days) * (actual + prior_gb) / pace_days)\n    if (pace_days >= 3) if ((coverage >= 95) or (zero if (elapsed_days == 0))),\n  quota_pct(gb) = 100 * gb / 1000\n) quota_pct(used_gb)",
           "refId": "B",
           "instant": true,
           "range": false,
@@ -1613,7 +1918,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  as_of = now(),\n  midnight = floor(as_of / 86400) * 86400,\n  elapsed_days = day_of_month(midnight) - 1,\n  month_start = midnight - elapsed_days * 86400,\n  month_total(daily) = sum_over_time((daily if (time() > month_start))[31d:1d] @ midnight),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ as_of),\n  by_node(values) = sum by (node_name) (values * on (node_uuid) group_left (node_name) roster),\n  zero = sum by (node_name) (roster * 0),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  daily_gb = (increase(rx[1d]) + increase(tx[1d])) / 1e9,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  used_gb = by_node(month_total(daily_gb)),\n  coverage = clamp_max(100 * by_node(month_total(samples)) / (elapsed_days * 5760), 100)\n    or (zero if (elapsed_days > 0)),\n  prior = (daily_gb if (samples >= 0.95 * 5760) if (time() <= month_start))[7d:1d] @ midnight,\n  prior_gb = by_node(sum_over_time(prior)) or zero,\n  prior_days = by_node(count_over_time(prior)) or zero,\n  pace_days = elapsed_days + prior_days,\n  actual = used_gb or (zero if (elapsed_days == 0)),\n  forecast_gb = (actual + (days_in_month(midnight) - elapsed_days) * (actual + prior_gb) / pace_days)\n    if (pace_days >= 3) if ((coverage >= 95) or (zero if (elapsed_days == 0))),\n  quota_pct(gb) = 100 * gb / 1000\n) forecast_gb",
+          "expr": "WITH (\n  as_of = now(),\n  midnight = floor(as_of / 86400) * 86400,\n  elapsed_days = day_of_month(midnight) - 1,\n  month_start = midnight - elapsed_days * 86400,\n  month_total(daily) = sum_over_time((daily if (time() > month_start))[31d:1d] @ midnight),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ as_of),\n  by_node(values) = sum by (node_name) (values * on (node_uuid) group_left (node_name) roster),\n  zero = sum by (node_name) (roster * 0),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  daily_gb = (increase(rx[1d]) + increase(tx[1d])) / 1e9,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  used_gb = by_node(month_total(daily_gb)),\n  coverage = clamp_max(100 * by_node(month_total(samples)) / (elapsed_days * 5760), 100)\n    or (zero if (elapsed_days > 0)),\n  prior = (daily_gb if (samples >= 0.95 * 5760) if (time() <= month_start))[7d:1d] @ midnight,\n  prior_gb = by_node(sum_over_time(prior)) or zero,\n  prior_days = by_node(count_over_time(prior)) or zero,\n  pace_days = elapsed_days + prior_days,\n  actual = used_gb or (zero if (elapsed_days == 0)),\n  forecast_gb = (actual + (days_in_month(midnight) - elapsed_days) * (actual + prior_gb) / pace_days)\n    if (pace_days >= 3) if ((coverage >= 95) or (zero if (elapsed_days == 0))),\n  quota_pct(gb) = 100 * gb / 1000\n) forecast_gb",
           "refId": "C",
           "instant": true,
           "range": false,
@@ -1624,7 +1929,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  as_of = now(),\n  midnight = floor(as_of / 86400) * 86400,\n  elapsed_days = day_of_month(midnight) - 1,\n  month_start = midnight - elapsed_days * 86400,\n  month_total(daily) = sum_over_time((daily if (time() > month_start))[31d:1d] @ midnight),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ as_of),\n  by_node(values) = sum by (node_name) (values * on (node_uuid) group_left (node_name) roster),\n  zero = sum by (node_name) (roster * 0),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  daily_gb = (increase(rx[1d]) + increase(tx[1d])) / 1e9,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  used_gb = by_node(month_total(daily_gb)),\n  coverage = clamp_max(100 * by_node(month_total(samples)) / (elapsed_days * 5760), 100)\n    or (zero if (elapsed_days > 0)),\n  prior = (daily_gb if (samples >= 0.95 * 5760) if (time() <= month_start))[7d:1d] @ midnight,\n  prior_gb = by_node(sum_over_time(prior)) or zero,\n  prior_days = by_node(count_over_time(prior)) or zero,\n  pace_days = elapsed_days + prior_days,\n  actual = used_gb or (zero if (elapsed_days == 0)),\n  forecast_gb = (actual + (days_in_month(midnight) - elapsed_days) * (actual + prior_gb) / pace_days)\n    if (pace_days >= 3) if ((coverage >= 95) or (zero if (elapsed_days == 0))),\n  quota_pct(gb) = 100 * gb / 1000\n) quota_pct(forecast_gb)",
+          "expr": "WITH (\n  as_of = now(),\n  midnight = floor(as_of / 86400) * 86400,\n  elapsed_days = day_of_month(midnight) - 1,\n  month_start = midnight - elapsed_days * 86400,\n  month_total(daily) = sum_over_time((daily if (time() > month_start))[31d:1d] @ midnight),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ as_of),\n  by_node(values) = sum by (node_name) (values * on (node_uuid) group_left (node_name) roster),\n  zero = sum by (node_name) (roster * 0),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  daily_gb = (increase(rx[1d]) + increase(tx[1d])) / 1e9,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  used_gb = by_node(month_total(daily_gb)),\n  coverage = clamp_max(100 * by_node(month_total(samples)) / (elapsed_days * 5760), 100)\n    or (zero if (elapsed_days > 0)),\n  prior = (daily_gb if (samples >= 0.95 * 5760) if (time() <= month_start))[7d:1d] @ midnight,\n  prior_gb = by_node(sum_over_time(prior)) or zero,\n  prior_days = by_node(count_over_time(prior)) or zero,\n  pace_days = elapsed_days + prior_days,\n  actual = used_gb or (zero if (elapsed_days == 0)),\n  forecast_gb = (actual + (days_in_month(midnight) - elapsed_days) * (actual + prior_gb) / pace_days)\n    if (pace_days >= 3) if ((coverage >= 95) or (zero if (elapsed_days == 0))),\n  quota_pct(gb) = 100 * gb / 1000\n) quota_pct(forecast_gb)",
           "refId": "D",
           "instant": true,
           "range": false,
@@ -1635,7 +1940,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "WITH (\n  as_of = now(),\n  midnight = floor(as_of / 86400) * 86400,\n  elapsed_days = day_of_month(midnight) - 1,\n  month_start = midnight - elapsed_days * 86400,\n  month_total(daily) = sum_over_time((daily if (time() > month_start))[31d:1d] @ midnight),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\"} @ as_of),\n  by_node(values) = sum by (node_name) (values * on (node_uuid) group_left (node_name) roster),\n  zero = sum by (node_name) (roster * 0),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  daily_gb = (increase(rx[1d]) + increase(tx[1d])) / 1e9,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  used_gb = by_node(month_total(daily_gb)),\n  coverage = clamp_max(100 * by_node(month_total(samples)) / (elapsed_days * 5760), 100)\n    or (zero if (elapsed_days > 0)),\n  prior = (daily_gb if (samples >= 0.95 * 5760) if (time() <= month_start))[7d:1d] @ midnight,\n  prior_gb = by_node(sum_over_time(prior)) or zero,\n  prior_days = by_node(count_over_time(prior)) or zero,\n  pace_days = elapsed_days + prior_days,\n  actual = used_gb or (zero if (elapsed_days == 0)),\n  forecast_gb = (actual + (days_in_month(midnight) - elapsed_days) * (actual + prior_gb) / pace_days)\n    if (pace_days >= 3) if ((coverage >= 95) or (zero if (elapsed_days == 0))),\n  quota_pct(gb) = 100 * gb / 1000\n) coverage",
+          "expr": "WITH (\n  as_of = now(),\n  midnight = floor(as_of / 86400) * 86400,\n  elapsed_days = day_of_month(midnight) - 1,\n  month_start = midnight - elapsed_days * 86400,\n  month_total(daily) = sum_over_time((daily if (time() > month_start))[31d:1d] @ midnight),\n  roster = group by (node_uuid, node_name) (remnawave_node_basic_info{node_name=~\"$node\", node_name!=\"ser-ams-01\"} @ as_of),\n  by_node(values) = sum by (node_name) (values * on (node_uuid) group_left (node_name) roster),\n  zero = sum by (node_name) (roster * 0),\n  rx = remnawave_node_network_rx_bytes_total,\n  tx = remnawave_node_network_tx_bytes_total,\n  daily_gb = (increase(rx[1d]) + increase(tx[1d])) / 1e9,\n  samples = (count_over_time(rx[1d]) + count_over_time(tx[1d])) / 2,\n  used_gb = by_node(month_total(daily_gb)),\n  coverage = clamp_max(100 * by_node(month_total(samples)) / (elapsed_days * 5760), 100)\n    or (zero if (elapsed_days > 0)),\n  prior = (daily_gb if (samples >= 0.95 * 5760) if (time() <= month_start))[7d:1d] @ midnight,\n  prior_gb = by_node(sum_over_time(prior)) or zero,\n  prior_days = by_node(count_over_time(prior)) or zero,\n  pace_days = elapsed_days + prior_days,\n  actual = used_gb or (zero if (elapsed_days == 0)),\n  forecast_gb = (actual + (days_in_month(midnight) - elapsed_days) * (actual + prior_gb) / pace_days)\n    if (pace_days >= 3) if ((coverage >= 95) or (zero if (elapsed_days == 0))),\n  quota_pct(gb) = 100 * gb / 1000\n) coverage",
           "refId": "E",
           "instant": true,
           "range": false,
@@ -1683,7 +1988,7 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 64,
+        "y": 69,
         "w": 24,
         "h": 1
       },
@@ -1700,7 +2005,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 65,
+        "y": 70,
         "w": 12,
         "h": 7
       },
@@ -1763,7 +2068,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 65,
+        "y": 70,
         "w": 12,
         "h": 7
       },

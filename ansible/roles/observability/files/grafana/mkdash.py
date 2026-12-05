@@ -11,6 +11,7 @@
 
 import json
 import re
+from datetime import datetime
 
 DS = {"type": "prometheus", "uid": "victoriametrics"}
 OUT = "ansible/roles/observability/files/grafana/dashboards"
@@ -339,11 +340,11 @@ OFF_MAPPING = [
 ]
 
 
-def iface_bytes(window, offset=""):
+def iface_bytes(window, offset="", roster="remnawave_node_basic_info"):
     return label_instance(
         f"sum by (node_uuid) (increase(remnawave_node_network_rx_bytes_total[{window}]"
         f"{offset}) + increase(remnawave_node_network_tx_bytes_total[{window}]{offset}))"
-        f" {RW_NODE}"
+        f" * on (node_uuid) group_left (node_name) {roster}"
     )
 
 
@@ -352,6 +353,36 @@ def label_instance(expr):
 
 
 HOSTER_LIMIT = 1e12
+SERVURY_NODE = "ser-ams-01"
+SERVURY_LIMIT = 2_000_000_000_000
+SERVURY_PERIOD = 31 * 86400
+CALENDAR_ROSTER = f'remnawave_node_basic_info{{node_name!="{SERVURY_NODE}"}}'
+SERVURY_ROSTER = f'remnawave_node_basic_info{{node_name="{SERVURY_NODE}"}}'
+
+# Use the confirmed window boundary and expiration, with explicit UTC offsets.
+SERVURY_WINDOW_START = None
+SERVURY_PAID_UNTIL = None
+
+
+def servury_query(result, window_start, paid_until):
+    if window_start is None:
+        return "vector(-1)"
+    anchor = int(datetime.fromisoformat(window_start).timestamp())
+    paid = int(datetime.fromisoformat(paid_until).timestamp()) if paid_until else 0
+    return f"""WITH (
+  as_of = now(),
+  period_start = {anchor} + {SERVURY_PERIOD} * floor((as_of - {anchor}) / {SERVURY_PERIOD}),
+  period_end = period_start + {SERVURY_PERIOD},
+  roster = group by (node_uuid) ({SERVURY_ROSTER} @ as_of),
+  traffic(counter) = sum(increase(
+    ((counter and on (node_uuid) roster) if (time() >= period_start))[31d:30s] @ as_of
+  )),
+  rx = traffic(remnawave_node_network_rx_bytes_total),
+  tx = traffic(remnawave_node_network_tx_bytes_total),
+  used = max(rx, tx) if (rx and tx),
+  allowance = {SERVURY_LIMIT} * clamp_max(({paid} - period_start) / {SERVURY_PERIOD}, 1)
+    if ({paid} > period_start)
+) (({result}) if (as_of >= {anchor})) or vector(-2)"""
 
 
 def quota_query(result):
@@ -363,7 +394,7 @@ def quota_query(result):
   month_total(daily, boundary) = sum_over_time(
     (daily if (month(time() - 1) == month(boundary - 1)))[31d:1d] @ boundary
   ),
-  roster = group by (node_uuid, node_name) (remnawave_node_basic_info @ now()),
+  roster = group by (node_uuid, node_name) ({CALENDAR_ROSTER} @ now()),
   by_node(values) = sum by (node_name) (
     values * on (node_uuid) group_left (node_name) roster
   ),
@@ -396,7 +427,7 @@ def quota_forecast_query(result):
   elapsed_days = day_of_month(midnight) - 1,
   month_start = midnight - elapsed_days * 86400,
   month_total(daily) = sum_over_time((daily if (time() > month_start))[31d:1d] @ midnight),
-  roster = group by (node_uuid, node_name) (remnawave_node_basic_info @ as_of),
+  roster = group by (node_uuid, node_name) ({CALENDAR_ROSTER} @ as_of),
   by_node(values) = sum by (node_name) (values * on (node_uuid) group_left (node_name) roster),
   zero = sum by (node_name) (roster * 0),
   rx = remnawave_node_network_rx_bytes_total,
@@ -1678,12 +1709,12 @@ y += 1
 # timezone; the hoster's month may start a few hours apart.
 month = stat(
     9,
-    "Расход трафика с начала месяца (интерфейс, приём + отдача)",
+    "HostHatch · расход с начала месяца (приём + отдача)",
     0,
     y,
     12,
     7,
-    [(iface_bytes("$__range"), "{{instance}}")],
+    [(iface_bytes("$__range", roster=CALENDAR_ROSTER), "{{instance}}")],
     unit="decbytes",
     steps=[
         {"color": "green", "value": None},
@@ -1723,9 +1754,8 @@ daily = panel(
     calcs=("mean", "max", "sum"),
     desc="Календарные сутки в часовом поясе браузера; последний столбец — "
     "сегодня с полуночи. Ноды сложены друг на друга: высота столбца — весь "
-    "трафик VPN за сутки, цвет — доля каждой ноды. Лимит считается по ноде: "
-    "чтобы уложиться в 1 ТБ за 30 дней, одной ноде нужно в среднем не больше "
-    "33 ГБ в сутки.",
+    "трафик VPN за сутки, цвет — доля каждой ноды. Это объём на интерфейсах, "
+    "а не расход квоты провайдера.",
 )
 daily["timeFrom"] = "30d"
 panels += [month, daily]
@@ -1753,13 +1783,61 @@ panels.append(
 )
 y += 7
 
-panels.append(row(101, "Утилизация квоты", y))
-y += 1
 quota_steps = [
     {"color": "green", "value": None},
     {"color": "yellow", "value": 80},
     {"color": "red", "value": 100},
 ]
+panels.append(row(105, f"Servury · {SERVURY_NODE} · 2 ТБ / 31 день", y))
+y += 1
+for pid, title, expr, unit, desc in (
+    (
+        23, "Учтённый трафик", "used", "decbytes",
+        "Максимум из накопленных значений приёма и отдачи за весь период. "
+        "Оценка по интерфейсу ВМ; пропуски измерений могут занизить расход.",
+    ),
+    (
+        24, "Оплаченная квота", "allowance", "decbytes",
+        "Доля от 2 ТБ за оплаченные дни текущего периода. "
+        "Дата окончания оплаты задаётся по кабинету Servury.",
+    ),
+    (
+        25, "Использовано", "100 * used / allowance", "percent",
+        "Доля оплаченной квоты. После её исчерпания порт ограничен до 10 Мбит/с "
+        "до сброса, без доплаты и отключения.",
+    ),
+    (
+        26, "Следующий сброс", "period_end * 1000", "dateTimeAsIso",
+        "Расчётное окно длится 31 день с даты создания ВМ. "
+        "Продление не сбрасывает накопленный расход.",
+    ),
+):
+    p = stat(
+        pid,
+        title,
+        (pid - 23) * 6,
+        y,
+        6,
+        4,
+        [(servury_query(expr, SERVURY_WINDOW_START, SERVURY_PAID_UNTIL), "")],
+        unit=unit,
+        steps=quota_steps if pid == 25 else None,
+        instant=True,
+        desc=desc,
+        mappings=[{
+            "type": "value",
+            "options": {
+                "-1": {"text": "Нет даты периода", "color": "gray"},
+                "-2": {"text": "Нет данных", "color": "gray"},
+            },
+        }],
+    )
+    p["options"]["colorMode"] = "value" if pid == 25 else "none"
+    panels.append(p)
+y += 4
+
+panels.append(row(101, "HostHatch · утилизация квоты", y))
+y += 1
 coverage_steps = [
     {"color": "red", "value": None},
     {"color": "yellow", "value": 95},
@@ -1889,7 +1967,7 @@ for p in (headroom, coverage):
 panels += [headroom, coverage]
 y += 9
 
-panels.append(row(104, "Прогноз на текущий месяц", y))
+panels.append(row(104, "HostHatch · прогноз на текущий месяц", y))
 y += 1
 forecast = table(
     22,
@@ -1971,7 +2049,7 @@ dump(
         "timezone": "browser",
         "graphTooltip": 1,
         "schemaVersion": 39,
-        "version": 10,
+        "version": 11,
         "refresh": "1m",
         "time": {"from": "now-7d", "to": "now"},
         "editable": True,
