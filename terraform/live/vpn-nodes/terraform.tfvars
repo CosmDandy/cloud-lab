@@ -30,4 +30,8 @@ nodes = {
     ipv4_address = "146.19.3.157"
     country_code = "SE"
   }
+  "ser-ams-01" = {
+    ipv4_address = "68.164.16.176"
+    country_code = "NL"
+  }
 }
