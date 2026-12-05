@@ -359,9 +359,10 @@ SERVURY_PERIOD = 31 * 86400
 CALENDAR_ROSTER = f'remnawave_node_basic_info{{node_name!="{SERVURY_NODE}"}}'
 SERVURY_ROSTER = f'remnawave_node_basic_info{{node_name="{SERVURY_NODE}"}}'
 
-# Use the confirmed window boundary and expiration, with explicit UTC offsets.
-SERVURY_WINDOW_START = None
-SERVURY_PAID_UNTIL = None
+# Estimate the first billing boundary from the first guest boot. The initial
+# window is fully paid; extend paid_until on renewal without moving the anchor.
+SERVURY_WINDOW_START = "2026-12-04T08:16:24Z"
+SERVURY_PAID_UNTIL = "2027-01-04T08:16:24Z"
 
 
 def servury_query(result, window_start, paid_until):
@@ -1807,9 +1808,9 @@ for pid, title, expr, unit, desc in (
         "до сброса, без доплаты и отключения.",
     ),
     (
-        26, "Следующий сброс", "period_end * 1000", "dateTimeAsIso",
-        "Расчётное окно длится 31 день с даты создания ВМ. "
-        "Продление не сбрасывает накопленный расход.",
+        26, "Следующий сброс · оценка", "period_end * 1000", "dateTimeAsIso",
+        "Окно длится 31 день. За начало взят первый запуск ВМ; "
+        "в кабинете Servury время может отличаться. Продление не сбрасывает расход.",
     ),
 ):
     p = stat(
@@ -2049,7 +2050,7 @@ dump(
         "timezone": "browser",
         "graphTooltip": 1,
         "schemaVersion": 39,
-        "version": 11,
+        "version": 12,
         "refresh": "1m",
         "time": {"from": "now-7d", "to": "now"},
         "editable": True,

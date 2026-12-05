@@ -9,7 +9,7 @@
   "timezone": "browser",
   "graphTooltip": 1,
   "schemaVersion": 39,
-  "version": 11,
+  "version": 12,
   "refresh": "1m",
   "time": {
     "from": "now-7d",
@@ -674,7 +674,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "vector(-1)",
+          "expr": "WITH (\n  as_of = now(),\n  period_start = 1796372184 + 2678400 * floor((as_of - 1796372184) / 2678400),\n  period_end = period_start + 2678400,\n  roster = group by (node_uuid) (remnawave_node_basic_info{node_name=~\"$node\", node_name=\"ser-ams-01\"} @ as_of),\n  traffic(counter) = sum(increase(\n    ((counter and on (node_uuid) roster) if (time() >= period_start))[31d:30s] @ as_of\n  )),\n  rx = traffic(remnawave_node_network_rx_bytes_total),\n  tx = traffic(remnawave_node_network_tx_bytes_total),\n  used = max(rx, tx) if (rx and tx),\n  allowance = 2000000000000 * clamp_max((1799050584 - period_start) / 2678400, 1)\n    if (1799050584 > period_start)\n) ((used) if (as_of >= 1796372184)) or vector(-2)",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -745,7 +745,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "vector(-1)",
+          "expr": "WITH (\n  as_of = now(),\n  period_start = 1796372184 + 2678400 * floor((as_of - 1796372184) / 2678400),\n  period_end = period_start + 2678400,\n  roster = group by (node_uuid) (remnawave_node_basic_info{node_name=~\"$node\", node_name=\"ser-ams-01\"} @ as_of),\n  traffic(counter) = sum(increase(\n    ((counter and on (node_uuid) roster) if (time() >= period_start))[31d:30s] @ as_of\n  )),\n  rx = traffic(remnawave_node_network_rx_bytes_total),\n  tx = traffic(remnawave_node_network_tx_bytes_total),\n  used = max(rx, tx) if (rx and tx),\n  allowance = 2000000000000 * clamp_max((1799050584 - period_start) / 2678400, 1)\n    if (1799050584 > period_start)\n) ((allowance) if (as_of >= 1796372184)) or vector(-2)",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -824,7 +824,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "vector(-1)",
+          "expr": "WITH (\n  as_of = now(),\n  period_start = 1796372184 + 2678400 * floor((as_of - 1796372184) / 2678400),\n  period_end = period_start + 2678400,\n  roster = group by (node_uuid) (remnawave_node_basic_info{node_name=~\"$node\", node_name=\"ser-ams-01\"} @ as_of),\n  traffic(counter) = sum(increase(\n    ((counter and on (node_uuid) roster) if (time() >= period_start))[31d:30s] @ as_of\n  )),\n  rx = traffic(remnawave_node_network_rx_bytes_total),\n  tx = traffic(remnawave_node_network_tx_bytes_total),\n  used = max(rx, tx) if (rx and tx),\n  allowance = 2000000000000 * clamp_max((1799050584 - period_start) / 2678400, 1)\n    if (1799050584 > period_start)\n) ((100 * used / allowance) if (as_of >= 1796372184)) or vector(-2)",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -835,8 +835,8 @@
     {
       "id": 26,
       "type": "stat",
-      "title": "Следующий сброс",
-      "description": "Расчётное окно длится 31 день с даты создания ВМ. Продление не сбрасывает накопленный расход.",
+      "title": "Следующий сброс · оценка",
+      "description": "Окно длится 31 день. За начало взят первый запуск ВМ; в кабинете Servury время может отличаться. Продление не сбрасывает расход.",
       "datasource": {
         "type": "prometheus",
         "uid": "victoriametrics"
@@ -895,7 +895,7 @@
             "type": "prometheus",
             "uid": "victoriametrics"
           },
-          "expr": "vector(-1)",
+          "expr": "WITH (\n  as_of = now(),\n  period_start = 1796372184 + 2678400 * floor((as_of - 1796372184) / 2678400),\n  period_end = period_start + 2678400,\n  roster = group by (node_uuid) (remnawave_node_basic_info{node_name=~\"$node\", node_name=\"ser-ams-01\"} @ as_of),\n  traffic(counter) = sum(increase(\n    ((counter and on (node_uuid) roster) if (time() >= period_start))[31d:30s] @ as_of\n  )),\n  rx = traffic(remnawave_node_network_rx_bytes_total),\n  tx = traffic(remnawave_node_network_tx_bytes_total),\n  used = max(rx, tx) if (rx and tx),\n  allowance = 2000000000000 * clamp_max((1799050584 - period_start) / 2678400, 1)\n    if (1799050584 > period_start)\n) ((period_end * 1000) if (as_of >= 1796372184)) or vector(-2)",
           "legendFormat": "",
           "refId": "A",
           "range": false,
