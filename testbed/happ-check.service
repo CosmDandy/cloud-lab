@@ -1,0 +1,19 @@
+[Unit]
+Description=Validate live Happ subscriptions on trusted Xray builds
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+EnvironmentFile=/opt/vpn-probe/vpn-probe.env
+UnsetEnvironment=VPN_PROBE_PANEL_API_TOKEN VPN_PROBE_PUSH_PASSWORD
+Environment=XRAY_LOCATION_ASSET=/opt/happ-check/assets
+ExecStart=/usr/bin/python3 -IB /opt/happ-check/check-happ.py /opt/happ-check/xray-26.9.9 /opt/happ-check/xray-26.10.31 /opt/happ-check/xray-26.11.9
+TimeoutStartSec=5min
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+LimitCORE=0
+UMask=0077

@@ -1,0 +1,26 @@
+diff --git a/src/modules/subscription-template/generators/xray-json.generator.service.ts b/src/modules/subscription-template/generators/xray-json.generator.service.ts
+--- a/src/modules/subscription-template/generators/xray-json.generator.service.ts
++++ b/src/modules/subscription-template/generators/xray-json.generator.service.ts
+@@ -47,17 +47,9 @@
+ };
+ const PROTOCOL_BUILDERS: ProtocolBuilderMap = {
+     vless: (host) => ({
+-        vnext: [
+-            {
+-                address: host.address,
+-                port: host.port,
+-                users: [
+-                    {
+-                        id: host.protocolOptions.id,
+-                        encryption: host.protocolOptions.encryption || 'none',
+-                        flow: host.protocolOptions.flow,
+-                    },
+-                ],
+-            },
+-        ],
++        address: host.address,
++        port: host.port,
++        id: host.protocolOptions.id,
++        encryption: host.protocolOptions.encryption || 'none',
++        flow: host.protocolOptions.flow,
+     }),
