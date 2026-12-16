@@ -1,0 +1,9 @@
+[Unit]
+Description=Check the live Happ subscription every six hours
+
+[Timer]
+OnCalendar=*-*-* 00,06,12,18:42:00 UTC
+Persistent=yes
+
+[Install]
+WantedBy=timers.target
